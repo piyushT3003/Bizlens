@@ -11,5 +11,11 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{frontend/**,**/node_modules/**,design-references/**,*.png,.github/**,backend/tests/**,backend/evals/**,tests/**,**/__pycache__/**,*.md,docker-compose.yml,netlify.toml,start.sh,start.bat,Makefile}"
+    }
+  }
 }
