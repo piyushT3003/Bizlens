@@ -15,7 +15,8 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{frontend/**,**/node_modules/**,design-references/**,*.png,.github/**,backend/tests/**,backend/evals/**,tests/**,**/__pycache__/**,*.md,docker-compose.yml,netlify.toml,start.sh,start.bat,Makefile}"
+      "excludeFiles": "{.venv/**,venv/**,frontend/**,**/node_modules/**,design-references/**,*.png,.github/**,backend/tests/**,backend/evals/**,tests/**,**/__pycache__/**,*.md,docker-compose.yml,netlify.toml,start.sh,start.bat,Makefile}"
     }
-  }
+  },
+  "installCommand": "echo Python packages are installed by the API function build"
 }
