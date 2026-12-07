@@ -25,7 +25,7 @@ vi.mock("@/lib/api", async () => {
 
 const mockSettingsData: apiModule.SettingsData = {
   profile: {
-    display_name: "Piyush Toddale",
+    display_name: "Piyush Tandale",
     email: "piyush@bizlens.ai",
     role: "Lead Analytics Architect",
     status: "active",
@@ -149,10 +149,10 @@ describe("SettingsPage Component (Panels 9 & 10)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue("Piyush Toddale")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Piyush Tandale")).toBeInTheDocument();
     });
 
-    const nameInput = screen.getByDisplayValue("Piyush Toddale");
+    const nameInput = screen.getByDisplayValue("Piyush Tandale");
     fireEvent.change(nameInput, { target: { value: "Piyush T." } });
     expect(screen.getByDisplayValue("Piyush T.")).toBeInTheDocument();
 

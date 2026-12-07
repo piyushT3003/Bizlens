@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { COLUMN_ROLES } from "@/lib/roles";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -123,35 +124,12 @@ export const DataManagementPage: React.FC = () => {
           total: preview.total_rows,
         });
       } catch (err: any) {
-        console.warn("Using deterministic preview for active dataset:", err);
-        const cols = Object.keys(activeDataset.active_mapping || {
-          Order_ID: {},
-          Order_Date: {},
-          Sales: {},
-          Quantity: {},
-          Category: {},
-          Region: {},
-          Profit: {},
-        });
-        const mockRows = Array.from({ length: 20 }, (_, i) => {
-          const row: Record<string, any> = {};
-          cols.forEach((c) => {
-            if (c.toLowerCase().includes("id")) row[c] = `REC-${activeDataset.id.substring(3, 7).toUpperCase()}-${1001 + i}`;
-            else if (c.toLowerCase().includes("date") || c.toLowerCase().includes("time")) row[c] = `2026-0${(i % 9) + 1}-15`;
-            else if (c.toLowerCase().includes("revenue") || c.toLowerCase().includes("sales") || c.toLowerCase().includes("arr")) row[c] = (1420 + i * 380).toFixed(2);
-            else if (c.toLowerCase().includes("cost")) row[c] = (850 + i * 210).toFixed(2);
-            else if (c.toLowerCase().includes("margin") || c.toLowerCase().includes("profit")) row[c] = (570 + i * 170).toFixed(2);
-            else if (c.toLowerCase().includes("quantity") || c.toLowerCase().includes("unit") || c.toLowerCase().includes("seat")) row[c] = 5 + (i * 2);
-            else if (c.toLowerCase().includes("category") || c.toLowerCase().includes("tier") || c.toLowerCase().includes("family")) row[c] = i % 2 === 0 ? "Enterprise Core" : "Growth Accelerator";
-            else if (c.toLowerCase().includes("region") || c.toLowerCase().includes("zone")) row[c] = i % 2 === 0 ? "North America" : "EMEA Central";
-            else row[c] = `Val-${i + 1}`;
-          });
-          return row;
-        });
+        // Never show made-up rows: an empty preview with the real column names instead
+        console.warn("Preview unavailable for active dataset:", err);
         setPreviewData({
-          columns: cols,
-          rows: mockRows,
-          total: activeDataset.row_count || 11106,
+          columns: Object.keys(activeDataset.active_mapping || {}),
+          rows: [],
+          total: activeDataset.row_count ?? 0,
         });
       } finally {
         setIsLoadingPreview(false);
@@ -324,7 +302,11 @@ export const DataManagementPage: React.FC = () => {
     (v) => v.id === activeDataset.active_version_id
   );
 
-  const filteredIssues = (qualityReport?.issues || []).filter((issue) => {
+  // Notes about what the upload cleaned automatically are not problems: list them apart.
+  const qualityIssues = (qualityReport?.issues || []).filter((i) => i.code !== "AUTO_CLEANED");
+  const cleaningNotes = (qualityReport?.issues || []).filter((i) => i.code === "AUTO_CLEANED");
+
+  const filteredIssues = qualityIssues.filter((issue) => {
     if (issueFilter === "all") return true;
     return issue.severity === issueFilter;
   });
@@ -563,7 +545,7 @@ export const DataManagementPage: React.FC = () => {
                   </div>
 
                   <div className="mt-4 flex items-center justify-between text-[11px] text-text-muted pt-3 border-t border-surface-border">
-                    <span>{qualityReport.issues.length} Issues Identified</span>
+                    <span>{qualityIssues.length} Issues Identified</span>
                     <button
                       onClick={() => handleOpenCopilot()}
                       className="text-brand-orange hover:underline font-semibold flex items-center gap-1"
@@ -649,6 +631,23 @@ export const DataManagementPage: React.FC = () => {
                 </div>
               </div>
 
+              {cleaningNotes.length > 0 && (
+                <GlassCard className="p-6 space-y-3" data-testid="auto-cleaned-notes">
+                  <div className="flex items-center gap-2 pb-3 border-b border-surface-border">
+                    <CheckCircle2 className="w-4 h-4 text-status-positive" />
+                    <h3 className="text-sm font-bold text-text-main">Cleaned automatically on upload</h3>
+                  </div>
+                  <ul className="space-y-1.5">
+                    {cleaningNotes.map((note, idx) => (
+                      <li key={idx} className="text-xs text-text-muted flex gap-2">
+                        <span className="text-status-positive">•</span>
+                        <span>{note.message}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </GlassCard>
+              )}
+
               {/* Issues List Section */}
               <GlassCard className="p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-surface-border">
@@ -669,7 +668,7 @@ export const DataManagementPage: React.FC = () => {
                           : "bg-surface-subtle text-text-muted"
                       }`}
                     >
-                      All ({qualityReport.issues.length})
+                      All ({qualityIssues.length})
                     </button>
                     <button
                       onClick={() => setIssueFilter("critical")}
@@ -680,7 +679,7 @@ export const DataManagementPage: React.FC = () => {
                       }`}
                     >
                       Critical (
-                      {qualityReport.issues.filter((i) => i.severity === "critical").length})
+                      {qualityIssues.filter((i) => i.severity === "critical").length})
                     </button>
                     <button
                       onClick={() => setIssueFilter("warning")}
@@ -691,7 +690,7 @@ export const DataManagementPage: React.FC = () => {
                       }`}
                     >
                       Warning (
-                      {qualityReport.issues.filter((i) => i.severity === "warning").length})
+                      {qualityIssues.filter((i) => i.severity === "warning").length})
                     </button>
                   </div>
                 </div>
@@ -972,21 +971,7 @@ export const DataManagementPage: React.FC = () => {
                         style={{ colorScheme: "dark" }}
                         className="bg-surface-card border border-surface-border text-brand-orange font-bold text-xs rounded px-2.5 py-1 outline-none focus:border-brand-orange"
                       >
-                        {[
-                          "id",
-                          "date",
-                          "region",
-                          "product",
-                          "category",
-                          "customer",
-                          "quantity",
-                          "price",
-                          "revenue",
-                          "cost",
-                          "discount",
-                          "status",
-                          "text",
-                        ].map((role) => (
+                        {COLUMN_ROLES.map((role) => (
                           <option key={role} value={role} style={{ backgroundColor: "#140f0b", color: "#fff4ea" }}>
                             {role.toUpperCase()}
                           </option>

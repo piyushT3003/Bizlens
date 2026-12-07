@@ -56,6 +56,8 @@ class DatasetSummary(BaseModel):
     quality_score: Optional[float] = None
     created_at: str
     updated_at: str
+    # Which panels this dataset can power, decided from its real columns (see dataset_suitability)
+    suitability: Optional[Dict[str, Any]] = None
 
 
 class DatasetDetailResponse(DatasetSummary):

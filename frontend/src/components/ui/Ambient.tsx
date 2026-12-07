@@ -42,6 +42,12 @@ export const AmbientBackground: React.FC<{ intensity?: "subtle" | "strong" }> = 
       className="fixed inset-0 pointer-events-none overflow-hidden z-0"
       aria-hidden="true"
     >
+      {/* Depth layers: a receding floor with a lit horizon, then grain and vignette on top */}
+      <div className="scene-floor" />
+      <div className="scene-horizon" />
+      <div className="scene-vignette" />
+      <div className="scene-grain" />
+
       {/* Real-time Three.js WebGL 3D Neural Terrain & Spatial Particles */}
       <QuantumBackground3D intensity={intensity} />
 

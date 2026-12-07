@@ -32,8 +32,8 @@ describe("Route Navigation & Shell Verification", () => {
       { initialEntries: ["/"] }
     );
     render(<RouterProvider router={memoryRouter} />);
-    expect(screen.getByText(/Turn Your Data Into/i)).toBeInTheDocument();
-    expect(screen.getByText(/Quantum Horizon Ecosystem/i)).toBeInTheDocument();
+    expect(screen.getByText(/Analytics calculates\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Try the live demo/i)).toBeInTheDocument();
   });
 
   it("renders Design System Style Guide at '/style-guide'", async () => {

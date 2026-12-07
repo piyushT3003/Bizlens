@@ -24,6 +24,20 @@ Every KPI, segment total, period comparison, and forecast is derived determinist
 
 ---
 
+## Bring Your Own Data
+
+Upload any sales or transactions file (CSV, TSV, Excel, JSON or Parquet, up to 50 MB and 1,000,000 rows). BizLens cleans it on the way in and lists every change it made:
+
+- **Encodings and layouts:** UTF-8, UTF-8 with BOM, UTF-16 and Windows-1252/Latin-1 files; comma, semicolon, tab or pipe separators; title lines above the header; blank rows, repeated headers and TOTAL rows; the data sheet of a multi-sheet workbook.
+- **Amounts written as text:** `₹1,23,456`, `Rs. 4,500`, `$1,200.50`, `1.234,56 €`, `(1,200)` and `12%` become real numbers.
+- **Dates in any common format:** `31/01/2024` vs `01/31/2024` (worked out from the data), `31-Jan-2024`, `Jan-2024`, `Q1 2024`, `20240131`, Excel serial numbers and Unix timestamps.
+- **Line-item files:** when there is quantity and unit price but no sales column (for example the Online Retail dataset), revenue is calculated as quantity × unit price.
+- **Column names in other languages:** common Spanish, Portuguese, French, German and Hindi (in English letters) names (`Ventas`, `Fecha`, `Coste`...) are recognised.
+
+Files that are not business data (HR lists, stock prices, marks sheets) are rejected with a clear reason instead of showing made-up numbers.
+
+---
+
 ## System Requirements
 
 - **Python**: 3.12+ (tested up to 3.14)

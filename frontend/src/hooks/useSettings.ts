@@ -11,7 +11,7 @@ import {
 import { useThemeStore, ThemeMode } from "./useTheme";
 
 const DEFAULT_PROFILE: ProfileData = {
-  display_name: "Piyush Toddale",
+  display_name: "Piyush Tandale",
   email: "piyush@bizlens.ai",
   role: "Lead Analytics Architect",
   status: "active",
@@ -141,26 +141,10 @@ function loadInitialSettings(): SettingsData {
   };
 
   if (typeof window !== "undefined") {
-    // 0. Auto-purge any stale test/unknown name, USD currency pollution, or compact/reduced motion anomalies
+    // 0. Auto-purge any stale test/unknown display name
     const rawStoredName = localStorage.getItem("bizlens_display_name");
     if (rawStoredName && (rawStoredName.includes("Alexander") || rawStoredName.includes("Offline"))) {
       localStorage.removeItem("bizlens_display_name");
-      localStorage.removeItem("bizlens_settings");
-    }
-    const rawStoredCurrency = localStorage.getItem("bizlens_currency");
-    if (rawStoredCurrency === "USD") {
-      localStorage.removeItem("bizlens_currency");
-      localStorage.removeItem("bizlens_number_grouping");
-      localStorage.removeItem("bizlens_settings");
-    }
-    const rawStoredMotion = localStorage.getItem("bizlens_motion_level");
-    if (rawStoredMotion === "reduced" || rawStoredMotion === "off") {
-      localStorage.removeItem("bizlens_motion_level");
-      localStorage.removeItem("bizlens_settings");
-    }
-    const rawStoredDensity = localStorage.getItem("bizlens_density");
-    if (rawStoredDensity === "compact") {
-      localStorage.removeItem("bizlens_density");
       localStorage.removeItem("bizlens_settings");
     }
 
@@ -173,17 +157,7 @@ function loadInitialSettings(): SettingsData {
           profile = { ...profile, ...parsed.profile };
         }
         if (parsed.preferences) {
-          // Guard against stale USD or reduced motion pollution
-          if (parsed.preferences.currency === "USD") {
-            parsed.preferences.currency = "INR";
-            parsed.preferences.number_grouping = "lakh_crore";
-          }
-          if (parsed.preferences.motion_level === "reduced" || parsed.preferences.motion_level === "off") {
-            parsed.preferences.motion_level = "full";
-          }
-          if (parsed.preferences.density === "compact") {
-            parsed.preferences.density = "comfortable";
-          }
+          // Saved choices are used as they are (USD, reduced motion, compact density are all valid)
           preferences = { ...preferences, ...parsed.preferences };
         }
         if (parsed.key_status) keyStatus = { ...keyStatus, ...parsed.key_status };
@@ -204,33 +178,25 @@ function loadInitialSettings(): SettingsData {
     if (storedRole) profile.role = storedRole;
 
     const storedCurrency = localStorage.getItem("bizlens_currency");
-    if (storedCurrency && storedCurrency !== "USD") {
+    if (storedCurrency) {
       preferences.currency = storedCurrency;
-    } else {
-      preferences.currency = "INR";
     }
 
     const storedGrouping = localStorage.getItem("bizlens_number_grouping");
-    if (storedGrouping && preferences.currency === "INR") {
-      preferences.number_grouping = "lakh_crore";
-    } else if (storedGrouping) {
+    if (storedGrouping) {
       preferences.number_grouping = storedGrouping;
     } else {
-      preferences.number_grouping = "lakh_crore";
+      preferences.number_grouping = preferences.currency === "INR" ? "lakh_crore" : "international";
     }
 
     const storedMotion = localStorage.getItem("bizlens_motion_level");
-    if (storedMotion && storedMotion === "full") {
+    if (storedMotion) {
       preferences.motion_level = storedMotion;
-    } else {
-      preferences.motion_level = "full";
     }
 
     const storedDensity = localStorage.getItem("bizlens_density");
-    if (storedDensity && storedDensity === "comfortable") {
+    if (storedDensity) {
       preferences.density = storedDensity;
-    } else {
-      preferences.density = "comfortable";
     }
 
     const storedAccent = localStorage.getItem("bizlens_accent_intensity");

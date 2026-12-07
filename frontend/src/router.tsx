@@ -7,7 +7,6 @@ import { NotFoundPage } from "@/pages/public/NotFoundPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { SignupPage } from "@/pages/auth/SignupPage";
 import { StyleGuidePage } from "@/pages/dev/StyleGuidePage";
-import { MasterShowcasePage } from "@/pages/public/MasterShowcasePage";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppHomePage } from "@/pages/app/AppHomePage";
 import { DashboardPage } from "@/pages/app/DashboardPage";
@@ -23,8 +22,6 @@ import { SettingsPage } from "@/pages/app/SettingsPage";
 export const router = createBrowserRouter([
   // Public Routes
   { path: "/", element: <HomePage /> },
-  { path: "/showcase", element: <MasterShowcasePage /> },
-  { path: "/blueprint", element: <MasterShowcasePage /> },
   { path: "/product", element: <ProductPage /> },
   { path: "/how-it-works", element: <HowItWorksPage /> },
   { path: "/demo", element: <DemoPage /> },

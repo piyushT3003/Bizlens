@@ -23,32 +23,7 @@ export interface ScenarioFlowProps {
 }
 
 export const ScenarioFlow: React.FC<ScenarioFlowProps> = ({
-  nodes = [
-    {
-      node_id: "driver_price",
-      type: "driver",
-      title: "Price Adjustment (+10.0%)",
-      delta_formatted: "+10.0% Price",
-      elasticity: -0.80,
-      detail: "Applied across premium Electronics and Fashion categories",
-    },
-    {
-      node_id: "metric_volume",
-      type: "metric",
-      title: "Volume Elasticity Response",
-      delta_formatted: "-8.0% Units",
-      elasticity: null,
-      detail: "Estimated 38,732 orders contraction based on empirical demand elasticity",
-    },
-    {
-      node_id: "outcome_margin",
-      type: "outcome",
-      title: "Net Margin Expansion",
-      delta_formatted: "+₹14.20 L",
-      elasticity: null,
-      detail: "Operating gross margin expands from 31.8% to 34.2% (+240 bps)",
-    },
-  ],
+  nodes = [],
   onNodeClick,
   className,
 }) => {
@@ -57,6 +32,14 @@ export const ScenarioFlow: React.FC<ScenarioFlowProps> = ({
   useEffect(() => {
     setSelectedNode(null);
   }, [nodes]);
+
+  if (!nodes || nodes.length === 0) {
+    return (
+      <div className={cn("h-48 flex items-center justify-center text-xs text-text-muted border border-surface-border rounded-2xl bg-surface-card", className)}>
+        No driver flow available for this dataset.
+      </div>
+    );
+  }
 
   const driverNode = nodes.find((n) => n.type === "driver") || nodes[0];
   const metricNode = nodes.find((n) => n.type === "metric") || nodes[1];

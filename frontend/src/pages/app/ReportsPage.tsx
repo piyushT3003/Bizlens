@@ -32,7 +32,7 @@ import {
   ReportDetail,
   DatasetPeriodsInfo,
 } from "@/lib/api";
-import { useDatasetStore, PRESET_DATASETS, PresetDatasetMetadata } from "@/hooks/useDataset";
+import { useDatasetStore } from "@/hooks/useDataset";
 import { useSettingsStore, formatCurrencyAmount } from "@/hooks/useSettings";
 
 const ALL_SECTIONS = [
@@ -46,128 +46,6 @@ const ALL_SECTIONS = [
   { id: "supporting_analysis", label: "Dimension Breakdown", desc: "Detailed category & region tables" },
 ];
 
-function createFallbackReport(
-  preset: PresetDatasetMetadata,
-  reportType: string,
-  customTitle: string,
-  prefCurrency: string = "INR",
-  prefGrouping: string = "lakh_crore"
-): ReportDetail {
-  const rev = preset.revenue_raw;
-  const gp = Math.round(rev * (preset.gross_margin_pct / 100));
-  const orders = preset.total_orders;
-  const aov = Math.round(rev / Math.max(1, orders));
-
-  return {
-    id: `preview-${preset.id}`,
-    dataset_id: preset.id,
-    dataset_name: preset.name,
-    version_id: `${preset.id}-v1`,
-    type: reportType,
-    period_type: "quarterly",
-    period_label: "Q3 2024 (Verified Snapshot)",
-    title: customTitle || `${preset.name} — Executive Management Review`,
-    registry_version: "v1.0.0-audited",
-    status: "ready",
-    has_pdf: true,
-    has_csv: true,
-    created_at: new Date().toISOString(),
-    pdf_download_url: getApiUrl(`/api/v1/reports/preview/download/pdf`),
-    csv_download_url: getApiUrl(`/api/v1/reports/preview/download/csv`),
-    sections: [
-      "executive_summary",
-      "kpis",
-      "charts",
-      "insights",
-      "recommendations",
-      "risks",
-      "supporting_analysis",
-    ],
-    filters: {},
-    facts_snapshot: {
-      dataset_id: preset.id,
-      version_number: 1,
-      content_hash: `${preset.id}-sha256-verified`,
-      title: customTitle || `${preset.name} — Executive Management Review`,
-      metrics: {
-        total_revenue: {
-          label: "Total Revenue",
-          value: rev,
-          formatted_value: formatCurrencyAmount(rev, prefCurrency, prefGrouping),
-          unit: "currency",
-          status: "positive",
-        },
-        gross_profit: {
-          label: "Gross Profit",
-          value: gp,
-          formatted_value: formatCurrencyAmount(gp, prefCurrency, prefGrouping),
-          unit: "currency",
-          status: "positive",
-        },
-        gross_margin_pct: {
-          label: "Gross Margin %",
-          value: preset.gross_margin_pct,
-          formatted_value: `${preset.gross_margin_pct.toFixed(1)}%`,
-          unit: "percentage",
-          status: "positive",
-        },
-        total_orders: {
-          label: "Transactions",
-          value: orders,
-          formatted_value: orders.toLocaleString(),
-          unit: "count",
-          status: "positive",
-        },
-        avg_order_value: {
-          label: "Avg Order Value",
-          value: aov,
-          formatted_value: formatCurrencyAmount(aov, prefCurrency, prefGrouping),
-          unit: "currency",
-          status: "positive",
-        },
-      },
-      breakdown: preset.categories.map((c, i) => ({
-        dimension_value: c.name,
-        revenue: Math.round((rev * c.share_pct) / 100),
-        share_pct: c.share_pct,
-        rank: i + 1,
-      })),
-      trend_data: [
-        { period: "M-1", period_label: "Month 1", revenue: Math.round(rev * 0.30), orders: Math.round(orders * 0.29) },
-        { period: "M-2", period_label: "Month 2", revenue: Math.round(rev * 0.34), orders: Math.round(orders * 0.35) },
-        { period: "M-3", period_label: "Month 3", revenue: Math.round(rev * 0.36), orders: Math.round(orders * 0.36) },
-      ],
-      dimension_breakdowns: {
-        category: preset.categories.map((c, i) => ({
-          dimension_value: c.name,
-          metrics: {
-            total_revenue: Math.round((rev * c.share_pct) / 100),
-            total_orders: Math.round((orders * c.share_pct) / 100),
-          },
-          share_pct: c.share_pct,
-          rank: i + 1,
-        })),
-      },
-      narrative_blocks: [
-        {
-          tag: "Executive Summary",
-          content: `${preset.name} performance reflects robust execution with ${formatCurrencyAmount(rev, prefCurrency, prefGrouping)} verified revenue and ${formatCurrencyAmount(gp, prefCurrency, prefGrouping)} gross profit (${preset.gross_margin_pct}% margin).`,
-          fact_ids: ["total_revenue", "gross_profit"],
-        },
-        {
-          tag: "Category Concentration",
-          content: `${preset.categories[0]?.name || "Core"} category generated ${preset.categories[0]?.share_pct || 50}% of revenue (${preset.categories[0]?.delta_formatted || "strong delta"}), anchoring quarterly margins.`,
-          fact_ids: ["gross_margin_pct"],
-        },
-        {
-          tag: "Strategic Guidance",
-          content: `${preset.root_anomaly_title}: prioritize ${preset.findings[0]?.title || "price optimization"} to unlock projected ${preset.findings[0]?.delta || "upside"}.`,
-          fact_ids: ["total_orders"],
-        },
-      ],
-    },
-  };
-}
 
 export const ReportsPage: React.FC = () => {
   const { activeDataset, activePreset, setActivePreset, selectDataset, datasets: storeDatasets } = useDatasetStore();
@@ -210,9 +88,8 @@ export const ReportsPage: React.FC = () => {
 
   // Reports & Active Preview
   const [reportsList, setReportsList] = useState<ReportSummary[]>([]);
-  const [activeReport, setActiveReport] = useState<ReportDetail | null>(() =>
-    createFallbackReport(activePreset, "executive_summary", "", activeCurrency, activeGrouping)
-  );
+  // Only real, generated reports are ever shown (no client-side made-up previews)
+  const [activeReport, setActiveReport] = useState<ReportDetail | null>(null);
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState<boolean>(false);
   const [archiveFilter, setArchiveFilter] = useState<"current" | "all">("current");
   const lastSyncedId = useRef<string>("");
@@ -232,19 +109,10 @@ export const ReportsPage: React.FC = () => {
       if (rep) {
         api.getReport(rep.id).then((d) => setActiveReport(d)).catch(() => {});
       } else {
-        const p = PRESET_DATASETS.find((pr) => pr.id === targetId) || activePreset;
-        setActiveReport(createFallbackReport(p, reportType, customTitle, activeCurrency, activeGrouping));
+        setActiveReport(null);
       }
     }
   }, [activeDataset?.id, activePreset?.id]);
-
-  // Update fallback preview if preferences or config options change
-  useEffect(() => {
-    if (activeReport?.id.startsWith("preview-")) {
-      const p = PRESET_DATASETS.find((pr) => pr.id === selectedDatasetId) || activePreset;
-      setActiveReport(createFallbackReport(p, reportType, customTitle, activeCurrency, activeGrouping));
-    }
-  }, [activeCurrency, activeGrouping, reportType, customTitle]);
 
   // Initial Data Load
   useEffect(() => {
@@ -269,7 +137,7 @@ export const ReportsPage: React.FC = () => {
       const availableDs = dsData.length > 0 ? dsData : storeDatasets;
       setDatasets(availableDs);
 
-      const targetId = selectedDatasetId || (availableDs.length > 0 ? availableDs[0].id : activePreset.id);
+      const targetId = selectedDatasetId || activeDataset?.id || (availableDs.length > 0 ? availableDs[0].id : "");
       setSelectedDatasetId(targetId);
       setReportsList(reportsData);
 
@@ -305,10 +173,6 @@ export const ReportsPage: React.FC = () => {
     // Align with global dataset store
     const ds = datasets.find((d) => d.id === newId);
     selectDataset(newId);
-    const preset = PRESET_DATASETS.find((p) => p.id === newId);
-    if (preset) {
-      setActivePreset(preset);
-    }
 
     // Load existing report for this dataset or create dataset-specific preview
     const matchingRep = reportsList.find((r) => r.dataset_id === newId);
@@ -320,14 +184,7 @@ export const ReportsPage: React.FC = () => {
         // ignore
       }
     } else {
-      const p = preset || {
-        ...activePreset,
-        id: newId,
-        name: ds?.name || "Selected Dataset",
-        revenue_raw: (ds?.row_count || 1000) * 1250,
-        total_orders: ds?.row_count || 1000,
-      };
-      setActiveReport(createFallbackReport(p, reportType, "", activeCurrency, activeGrouping));
+      setActiveReport(null);
     }
   };
 

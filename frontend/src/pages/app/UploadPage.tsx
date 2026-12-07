@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { COLUMN_ROLES } from "@/lib/roles";
 import { useNavigate } from "react-router-dom";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
@@ -6,7 +7,8 @@ import { AICore } from "@/components/visuals/AICore";
 import { BrandLoader } from "@/components/ui/Loaders";
 import { MacBookIngestionAnimation } from "@/components/visuals/MacBookIngestionAnimation";
 import { useDatasetStore } from "@/hooks/useDataset";
-import { ColumnMappingItem, DatasetSummary } from "@/lib/api";
+import { ColumnMappingItem, DatasetSummary, isDatasetUnsuitableError, unsuitableReasons } from "@/lib/api";
+import { CryingBot } from "@/components/visuals/CryingBot";
 import {
   Upload,
   FileSpreadsheet,
@@ -28,20 +30,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ROLES = [
-  "date",
-  "revenue",
-  "cost",
-  "quantity",
-  "category",
-  "region",
-  "product",
-  "customer",
-  "margin",
-  "discount",
-  "id",
-  "text",
-];
+const ROLES: readonly string[] = COLUMN_ROLES;
 
 export const UploadPage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -49,6 +38,9 @@ export const UploadPage: React.FC = () => {
   const [localMapping, setLocalMapping] = useState<Record<string, ColumnMappingItem>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadFailure, setUploadFailure] = useState<{ fileName: string; reasons: string[] } | null>(null);
+  const [cleaningNotes, setCleaningNotes] = useState<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
   const navigate = useNavigate();
 
   // MacBook Ingestion Animation State
@@ -122,41 +114,56 @@ export const UploadPage: React.FC = () => {
   };
 
   const processFile = async (file: File) => {
+    setUploadFailure(null);
+    setIsUploading(true);
     try {
-      // Trigger MacBook Ingestion Animation
-      setIngestionModal({
-        isOpen: true,
-        datasetName: file.name.replace(/\.[^/.]+$/, ""),
-        rowCount: 15000,
-        colCount: 14,
-        fileName: file.name,
-        isUpload: true,
-      });
-
+      // Upload first, then play the ingestion animation with the file's real size
       const detail = await uploadDataset(file);
+      setCleaningNotes(
+        (detail.quality_report?.issues || [])
+          .filter((i) => i.code === "AUTO_CLEANED")
+          .map((i) => i.message)
+      );
       if (detail.active_mapping) {
         setLocalMapping(detail.active_mapping);
       }
+      setIngestionModal({
+        isOpen: true,
+        datasetName: detail.name,
+        rowCount: detail.row_count,
+        colCount: detail.col_count,
+        fileName: file.name,
+        isUpload: true,
+      });
     } catch (err: any) {
       setIngestionModal((prev) => ({ ...prev, isOpen: false }));
       setCurrentStep(1);
+      // Wrong / unreadable dataset: the crying bot explains why
+      setUploadFailure({
+        fileName: file.name,
+        reasons: isDatasetUnsuitableError(err)
+          ? unsuitableReasons(err)
+          : [err?.message ? String(err.message) : "The file could not be read."],
+      });
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const handleLoadDemo = async () => {
+    setUploadFailure(null);
     try {
-      setIngestionModal({
-        isOpen: true,
-        datasetName: "Sample Retail Q3 (Indian Commerce)",
-        rowCount: 11106,
-        colCount: 14,
-        fileName: "retail_q3_enterprise.parquet",
-      });
-
       const detail = await loadDemoDataset();
       if (detail.active_mapping) {
         setLocalMapping(detail.active_mapping);
       }
+      setIngestionModal({
+        isOpen: true,
+        datasetName: detail.name,
+        rowCount: detail.row_count,
+        colCount: detail.col_count,
+        fileName: detail.source_filename_sanitized,
+      });
     } catch {
       setIngestionModal((prev) => ({ ...prev, isOpen: false }));
       setCurrentStep(1);
@@ -167,8 +174,8 @@ export const UploadPage: React.FC = () => {
     setIngestionModal({
       isOpen: true,
       datasetName: d.name,
-      rowCount: d.row_count || 10000,
-      colCount: d.col_count || 12,
+      rowCount: d.row_count ?? 0,
+      colCount: d.col_count ?? 0,
       fileName: d.source_filename_sanitized,
       targetUrl: "/app/dashboard",
     });
@@ -296,7 +303,28 @@ export const UploadPage: React.FC = () => {
         </div>
       )}
 
-      {error && (
+      {uploadFailure && (
+        <div className="rounded-2xl border border-orange-500/25 bg-surface-card/60">
+          <CryingBot
+            context={uploadFailure.fileName}
+            reasons={uploadFailure.reasons}
+            showUpload={false}
+            onRetry={() => {
+              setUploadFailure(null);
+              fileInputRef.current?.click();
+            }}
+            retryLabel="Choose another file"
+          />
+        </div>
+      )}
+
+      {isUploading && (
+        <div className="p-4 rounded-xl border border-brand-orange/30 bg-brand-orange/10 text-xs text-brand-orange">
+          Uploading and checking your file...
+        </div>
+      )}
+
+      {error && !uploadFailure && (
         <div className="p-4 rounded-xl bg-status-critical/15 border border-status-critical/30 flex items-center gap-3 text-xs text-status-critical">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
@@ -327,7 +355,7 @@ export const UploadPage: React.FC = () => {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileChange}
-                  accept=".csv,.xlsx,.xls,.parquet,.json"
+                  accept=".csv,.tsv,.txt,.xlsx,.xls,.parquet,.json"
                   className="hidden"
                 />
 
@@ -337,7 +365,7 @@ export const UploadPage: React.FC = () => {
 
                 <h3 className="text-base font-bold text-text-main">Drag &amp; Drop Dataset File Here</h3>
                 <p className="text-xs text-text-muted mt-1 max-w-sm">
-                  Supports CSV, XLSX, XLS, Parquet, JSON. Max 100 MB, up to 500,000 rows.
+                  Supports CSV, TSV, XLSX, XLS, Parquet, JSON. Max 50 MB, up to 1,000,000 rows. Currency amounts (₹, $, €) and dates in any common format are read automatically.
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -519,6 +547,20 @@ export const UploadPage: React.FC = () => {
                   )}
                 </div>
               </div>
+
+              {cleaningNotes.length > 0 && (
+                <div
+                  data-testid="upload-cleaning-notes"
+                  className="p-3 rounded-xl bg-status-positiveBg/40 border border-status-positive/20 space-y-1"
+                >
+                  <p className="text-xs font-bold text-text-main">BizLens tidied this file for you</p>
+                  <ul className="space-y-0.5">
+                    {cleaningNotes.map((note, idx) => (
+                      <li key={idx} className="text-[11px] text-text-muted">• {note}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
                 {Object.entries(localMapping).map(([colName, mapping]) => (

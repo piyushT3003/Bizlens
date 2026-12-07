@@ -48,17 +48,12 @@ export interface HelixSceneProps {
 }
 
 export const HelixScene: React.FC<HelixSceneProps> = ({
-  findings = [
-    { id: "1", title: "South Region Margin Dip", metric: "₹12.44 L at Risk", priority: "high", stage: "finding", status: "open" },
-    { id: "2", title: "Seasonal Peak Opportunity", metric: "+18.2% Potential", priority: "medium", stage: "evidence", status: "applied" },
-    { id: "3", title: "Product B Cost Surge", metric: "-8.4% Impact", priority: "high", stage: "interpretation", status: "open" },
-    { id: "4", title: "Inventory Rebalance", metric: "₹4.50 L Savings", priority: "low", stage: "action", status: "completed" },
-  ],
+  findings = [],
   className,
   showRailCards = true,
   datasetName = "Active Dataset",
-  totalRows = 10000,
-  qualityScore = 98,
+  totalRows = 0,
+  qualityScore,
   appliedCount = 0,
   completedCount = 0,
   openCount = 0,

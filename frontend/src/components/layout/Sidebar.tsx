@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: "Ask BizLens", href: "/app/ask", icon: MessageSquare },
   { name: "Business Insights", href: "/app/insights", icon: Compass },
   { name: "What-If Analysis", href: "/app/what-if", icon: Sliders },
-  { name: "Decision Support", href: "/app/decisions", icon: GitFork, badge: "4" },
+  { name: "Decision Support", href: "/app/decisions", icon: GitFork, badge: "" },
   { name: "Reports", href: "/app/reports", icon: FileText },
   { name: "Data Management", href: "/app/data", icon: Database },
   { name: "Settings", href: "/app/settings", icon: Settings },
@@ -50,7 +50,7 @@ export const Sidebar: React.FC<{
   const rawName = settings.profile.display_name;
   const displayName = rawName && !rawName.includes("Alexander") && !rawName.includes("Offline")
     ? rawName
-    : "Piyush Toddale";
+    : "Piyush Tandale";
   const firstName = displayName.split(" ")[0] || "Piyush";
   const initialLetter = displayName.charAt(0).toUpperCase() || "P";
   const role = settings.profile.role || "Lead Analytics Architect";
@@ -63,7 +63,7 @@ export const Sidebar: React.FC<{
   return (
     <aside
       className={cn(
-        "h-screen sticky top-0 flex flex-col justify-between border-r border-surface-border bg-surface-main/80 backdrop-blur-2xl glass-panel transition-all duration-200 z-30 select-none shadow-sm",
+        "h-screen sticky top-0 flex flex-col justify-between border-r border-surface-border chrome-glass transition-all duration-200 z-30 select-none",
         collapsed ? "w-20" : "w-64",
         className
       )}
@@ -73,7 +73,7 @@ export const Sidebar: React.FC<{
       <div>
         <div className="flex items-center justify-between px-4 py-4 border-b border-surface-border">
           <NavLink to="/app/home" className="flex items-center gap-2.5 group outline-none micro-press">
-            <div className="w-9 h-9 rounded-xl bg-brand-orange flex items-center justify-center text-white shadow-glowSm group-hover:shadow-glowMd transition-shadow shrink-0">
+            <div className="w-9 h-9 rounded-xl brand-gem flex items-center justify-center text-white shrink-0 transition-transform duration-500 group-hover:[transform:rotateY(180deg)]">
               <Eye className="w-5 h-5" />
             </div>
             {!collapsed && (
@@ -81,8 +81,8 @@ export const Sidebar: React.FC<{
                 <span className="font-display font-bold text-base tracking-wide text-text-main group-hover:text-brand-orange transition-colors">
                   BizLens
                 </span>
-                <span className="text-[10px] text-text-muted -mt-0.5 tracking-wider uppercase font-semibold">
-                  Quantum Horizon
+                <span className="text-[11px] text-text-muted -mt-0.5">
+                  Decision intelligence
                 </span>
               </div>
             )}
@@ -111,16 +111,16 @@ export const Sidebar: React.FC<{
                 to={item.href}
                 title={collapsed ? item.name : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 outline-none group focus-visible:ring-2 focus-visible:ring-brand-orange micro-press hover-shimmer-trigger",
+                  "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-[color,background-color,transform] duration-200 outline-none group focus-visible:ring-2 focus-visible:ring-brand-orange micro-press",
                   isActive
-                    ? "text-white"
-                    : "text-text-muted hover:text-text-main hover:bg-surface-subtle/80 hover:translate-x-1"
+                    ? "text-text-main"
+                    : "text-text-muted hover:text-text-main hover:bg-surface-subtle hover:translate-x-0.5"
                 )}
               >
                 {isActive && (
                   <motion.div
                     layoutId="sidebarActiveCardPill"
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-brand-orange to-brand-ember shadow-glowSm gloss-sheen"
+                    className="absolute inset-0 rounded-xl nav-key"
                     transition={{
                       type: "spring",
                       stiffness: 380,
@@ -131,7 +131,7 @@ export const Sidebar: React.FC<{
                 <Icon
                   className={cn(
                     "w-5 h-5 shrink-0 transition-transform group-hover:scale-110 relative z-10",
-                    isActive ? "text-white" : "text-text-muted group-hover:text-brand-orange"
+                    isActive ? "text-brand-amber drop-shadow-[0_0_8px_rgba(255,140,40,0.8)]" : "text-text-muted group-hover:text-brand-orange"
                   )}
                 />
                 {!collapsed && <span className="truncate relative z-10">{item.name}</span>}

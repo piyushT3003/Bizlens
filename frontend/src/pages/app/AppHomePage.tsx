@@ -24,7 +24,7 @@ export const AppHomePage: React.FC = () => {
   const rawName = settings.profile.display_name;
   const displayName = rawName && !rawName.includes("Alexander") && !rawName.includes("Offline")
     ? rawName
-    : "Piyush Toddale";
+    : "Piyush Tandale";
   const firstName = displayName.split(" ")[0] || "Piyush";
   const activeCurrency = preferences.currency || "INR";
   const activeGrouping = preferences.number_grouping || "lakh_crore";
@@ -40,8 +40,11 @@ export const AppHomePage: React.FC = () => {
       icon: TrendingUp,
       iconColor: "text-status-positive",
       label: "Total Sales",
-      value: formatCurrencyAmount(activePreset.revenue_raw, activeCurrency, activeGrouping),
-      badge: "+14.2% MoM",
+      value: activePreset.revenue_formatted !== "--" ? formatCurrencyAmount(activePreset.revenue_raw, activeCurrency, activeGrouping) : "--",
+      badge:
+        typeof activePreset.revenue_delta_pct === "number"
+          ? `${activePreset.revenue_delta_pct >= 0 ? "+" : ""}${activePreset.revenue_delta_pct.toFixed(1)}% vs prior`
+          : "All periods",
       badgeColor: "text-status-positive bg-status-positiveBg",
       subtext: "DuckDB Verified",
       route: "/app/dashboard",
@@ -53,7 +56,7 @@ export const AppHomePage: React.FC = () => {
       iconColor: "text-brand-orange",
       label: "Decision Helix",
       value: `${activePreset.findings.length} Action Items`,
-      badge: "High Impact",
+      badge: `${activePreset.findings.filter((f) => f.priority === "high").length} High Priority`,
       badgeColor: "text-brand-orange bg-brand-orange/15",
       subtext: "Prioritized Actions",
       route: "/app/decisions",
@@ -65,9 +68,9 @@ export const AppHomePage: React.FC = () => {
       iconColor: "text-status-positive",
       label: "Data Quality",
       value: `${activePreset.quality_score.toFixed(1)}% Score`,
-      badge: "v1 Active",
+      badge: `${activePreset.col_count} Columns`,
       badgeColor: "text-status-positive bg-status-positiveBg",
-      subtext: "100% Schema Valid",
+      subtext: "Quality of the active version",
       route: "/app/data",
     },
     {
@@ -75,23 +78,23 @@ export const AppHomePage: React.FC = () => {
       positionClass: "left-1/2 top-[calc(50%+var(--orbit-radius))] -translate-x-1/2 -translate-y-1/2",
       icon: Zap,
       iconColor: "text-amber-400",
-      label: "Engine Speed",
-      value: "4.2ms Latency",
-      badge: "Columnar",
+      label: "Records",
+      value: `${activePreset.row_count.toLocaleString()} Rows`,
+      badge: `${activePreset.col_count} Columns`,
       badgeColor: "text-amber-400 bg-amber-400/15",
-      subtext: "In-Memory DuckDB",
-      route: "/showcase",
+      subtext: "Rows in the active dataset",
+      route: "/app/data",
     },
     {
       id: "orders",
       positionClass: "left-[calc(50%-var(--orbit-radius)*0.866)] top-[calc(50%+var(--orbit-radius)*0.5)] -translate-x-1/2 -translate-y-1/2",
       icon: Layers,
       iconColor: "text-brand-ember",
-      label: "Active Orders",
-      value: `${activePreset.total_orders.toLocaleString()} Vol`,
-      badge: "6 Hubs",
+      label: "Orders",
+      value: `${activePreset.total_orders.toLocaleString()}`,
+      badge: `${activePreset.map_clusters} Regions`,
       badgeColor: "text-brand-ember bg-brand-ember/15",
-      subtext: "Multichannel Retail",
+      subtext: activePreset.name,
       route: "/app/dashboard?view=geo",
     },
     {
@@ -100,10 +103,10 @@ export const AppHomePage: React.FC = () => {
       icon: BarChart3,
       iconColor: "text-chart-teal",
       label: "Gross Margin",
-      value: `${activePreset.gross_margin_pct.toFixed(1)}% Index`,
-      badge: "Optimized",
+      value: activePreset.gross_profit_formatted !== "--" ? `${activePreset.gross_margin_pct.toFixed(1)}%` : "--",
+      badge: activePreset.gross_profit_formatted !== "--" ? activePreset.gross_profit_formatted : "Needs cost column",
       badgeColor: "text-chart-teal bg-chart-teal/15",
-      subtext: "Elasticity Tracked",
+      subtext: "Gross profit / revenue",
       route: "/app/what-if",
     },
   ];
@@ -232,7 +235,7 @@ export const AppHomePage: React.FC = () => {
             Welcome, {firstName}!
           </h2>
           <p className="text-xs sm:text-sm text-text-muted">
-            Active Dataset: <strong className="text-brand-orange">{activePreset.name} (v1)</strong> •{" "}
+            Active Dataset: <strong className="text-brand-orange">{activePreset.name}</strong> •{" "}
             <span className="tabular-nums font-semibold text-text-main">{activePreset.row_count.toLocaleString()}</span> rows verified • DuckDB
           </p>
         </div>
@@ -347,7 +350,7 @@ export const AppHomePage: React.FC = () => {
             </p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-surface-border/50 flex items-center justify-between text-[11px] text-text-muted">
-            <span className="text-chart-teal font-semibold">{activePreset.gross_margin_pct.toFixed(1)}% Gross Margin</span>
+            <span className="text-chart-teal font-semibold">{activePreset.gross_profit_formatted !== "--" ? `${activePreset.gross_margin_pct.toFixed(1)}% Gross Margin` : "Gross margin needs a cost column"}</span>
             <span>Elasticity Model</span>
           </div>
         </GlassCard>

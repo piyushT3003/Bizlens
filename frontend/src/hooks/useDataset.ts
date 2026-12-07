@@ -42,236 +42,156 @@ export interface PresetDatasetMetadata {
   map_active_clusters: number;
   // Category Breakdown
   categories: { name: string; share_pct: number; delta_formatted: string }[];
+  // Real period-over-period change of revenue (null when the dataset has no dates)
+  revenue_delta_pct?: number | null;
   // Finding & Decision Context
   root_anomaly_title: string;
   root_anomaly_bullets: string[];
   findings: { id: string; title: string; delta: string; risk: string; priority: "high" | "medium" | "low" }[];
 }
 
-export const PRESET_DATASETS: PresetDatasetMetadata[] = [
-  {
-    id: "ds-retail-q3",
-    name: "Sample Retail Q3 (Default)",
-    description: "Multichannel retail transactions across North America and Europe.",
-    source_filename_sanitized: "retail_q3_enterprise.parquet",
-    status: "ready",
-    row_count: 10000,
-    col_count: 14,
-    quality_score: 96.2,
-    created_at: "2026-09-30T18:00:00Z",
-    updated_at: "2026-10-06T12:00:00Z",
-    currency_symbol: "₹",
-    revenue_formatted: "₹1,12,93,000",
-    revenue_raw: 11293000,
-    gross_profit_formatted: "₹24,50,580",
-    gross_margin_pct: 21.7,
-    total_orders: 10000,
-    exchange_net: "₹12.48L Net",
-    exchange_gross: "₹12.40L Gross",
-    exchange_insights: "10+ Insights",
-    exchange_features: "109+ Features",
-    exchange_kpis: "10 KPIs",
-    exchange_solved: "1899+ Solved",
-    map_nodes: 10000,
-    map_clusters: 130,
-    map_flows: 1301,
-    map_throughput: 1336,
-    map_ingestion_stream: "₹12.48 L Ingestion",
-    map_active_clusters: 85,
-    categories: [
-      { name: "Electronics", share_pct: 48.2, delta_formatted: "+₹24.50 L" },
-      { name: "Apparel", share_pct: 25.0, delta_formatted: "+₹14.20 L" },
-      { name: "Home & Kitchen", share_pct: 16.1, delta_formatted: "-₹6.10 L" },
-      { name: "Beauty", share_pct: 10.7, delta_formatted: "+₹4.00 L" },
-    ],
-    root_anomaly_title: "Q3 Margin Anomaly Analysis",
-    root_anomaly_bullets: [
-      "Electronics volume surged +48.2%, contributing +₹24.50L net revenue.",
-      "Regional logistics surcharge in West compressed margins by -2.4%.",
-      "Promotional discount in Apparel stabilized churn with +₹14.20L volume.",
-    ],
-    findings: [
-      { id: "pricing", title: "Dynamic Pricing Alignment", delta: "+₹8.2L", risk: "Low", priority: "high" },
-      { id: "inventory", title: "Inventory Reallocation West", delta: "+₹4.5L", risk: "Medium", priority: "medium" },
-      { id: "supplier", title: "Supplier Rebate Renegotiation", delta: "+₹3.1L", risk: "Low", priority: "low" },
-      { id: "campaign", title: "Campaign Re-targeting Q4", delta: "+₹5.8L", risk: "Low", priority: "medium" },
-    ],
-  },
-  {
-    id: "ds-tech-hardware",
-    name: "Global Tech Hardware 2026",
-    description: "Enterprise compute, AI server acceleration clusters, and networking nodes.",
-    source_filename_sanitized: "tech_hardware_datacenter.parquet",
-    status: "ready",
-    row_count: 12000,
-    col_count: 8,
-    quality_score: 97.8,
-    created_at: "2026-10-01T08:00:00Z",
-    updated_at: "2026-10-06T12:00:00Z",
-    currency_symbol: "₹",
-    revenue_formatted: "₹2,48,50,000",
-    revenue_raw: 24850000,
-    gross_profit_formatted: "₹84,98,700",
-    gross_margin_pct: 34.2,
-    total_orders: 12000,
-    exchange_net: "₹24.85L Net",
-    exchange_gross: "₹28.10L Gross",
-    exchange_insights: "24+ Insights",
-    exchange_features: "180+ Features",
-    exchange_kpis: "15 KPIs",
-    exchange_solved: "3420+ Solved",
-    map_nodes: 12000,
-    map_clusters: 215,
-    map_flows: 2840,
-    map_throughput: 3120,
-    map_ingestion_stream: "₹48.20 L Ingestion",
-    map_active_clusters: 142,
-    categories: [
-      { name: "Cloud Servers", share_pct: 54.0, delta_formatted: "+₹52.10 L" },
-      { name: "GPU Accelerators", share_pct: 28.5, delta_formatted: "+₹48.20 L" },
-      { name: "Networking", share_pct: 12.2, delta_formatted: "+₹11.40 L" },
-      { name: "Edge Nodes", share_pct: 5.3, delta_formatted: "+₹3.80 L" },
-    ],
-    root_anomaly_title: "GPU Cluster Demand Acceleration",
-    root_anomaly_bullets: [
-      "GPU accelerator demand expanded +62.1%, driving +₹48.20L high-margin contribution.",
-      "Substrate component delivery lag created -1.8% backlog impact in EMEA.",
-      "Enterprise multi-tier server bundles maintained 34.2% overall gross margin.",
-    ],
-    findings: [
-      { id: "gpu-alloc", title: "Accelerated GPU Allocation", delta: "+₹18.4L", risk: "Low", priority: "high" },
-      { id: "supply-buffer", title: "Wafer Supply Buffer Staging", delta: "+₹12.2L", risk: "Medium", priority: "high" },
-      { id: "sla-premium", title: "Mission-Critical SLA Pricing", delta: "+₹9.5L", risk: "Low", priority: "medium" },
-      { id: "switch-opt", title: "High-Bandwidth Switch Bundling", delta: "+₹6.8L", risk: "Low", priority: "low" },
-    ],
-  },
-  {
-    id: "ds-saas-cloud",
-    name: "SaaS Enterprise Cloud Subscriptions",
-    description: "Annual recurring subscriptions, seat expansions, and API consumption telemetry.",
-    source_filename_sanitized: "saas_subscriptions_telemetry.parquet",
-    status: "ready",
-    row_count: 5620,
-    col_count: 8,
-    quality_score: 100.0,
-    created_at: "2026-09-15T10:00:00Z",
-    updated_at: "2026-10-06T12:00:00Z",
-    currency_symbol: "₹",
-    revenue_formatted: "₹84,50,000",
-    revenue_raw: 8450000,
-    gross_profit_formatted: "₹61,51,600",
-    gross_margin_pct: 72.8,
-    total_orders: 5620,
-    exchange_net: "₹8.45L Net",
-    exchange_gross: "₹9.20L Gross",
-    exchange_insights: "16+ Insights",
-    exchange_features: "120+ Features",
-    exchange_kpis: "12 KPIs",
-    exchange_solved: "1450+ Solved",
-    map_nodes: 18450,
-    map_clusters: 160,
-    map_flows: 1840,
-    map_throughput: 2150,
-    map_ingestion_stream: "₹22.50 L Ingestion",
-    map_active_clusters: 96,
-    categories: [
-      { name: "Enterprise Tier", share_pct: 62.0, delta_formatted: "+₹38.60 L" },
-      { name: "Growth Tier", share_pct: 24.0, delta_formatted: "+₹12.10 L" },
-      { name: "Starter Seats", share_pct: 14.0, delta_formatted: "-₹4.20 L" },
-    ],
-    root_anomaly_title: "Subscription Retention & Seat Upsell",
-    root_anomaly_bullets: [
-      "Enterprise cohort expansion generated 118% net revenue retention across Fortune 500.",
-      "Self-serve seat churn in Starter Tier lowered top-of-funnel conversion by -3.2%.",
-      "API consumption overages added +₹12.10L in pure gross margin upside.",
-    ],
-    findings: [
-      { id: "tier-migration", title: "Starter-to-Growth Upsell Push", delta: "+₹7.4L", risk: "Low", priority: "high" },
-      { id: "multi-year", title: "Multi-Year Enterprise Lock-In", delta: "+₹14.2L", risk: "Low", priority: "high" },
-      { id: "api-tiering", title: "Consumption Overage Tiering", delta: "+₹5.6L", risk: "Medium", priority: "medium" },
-      { id: "support-pack", title: "Dedicated SLA Support Add-On", delta: "+₹3.9L", risk: "Low", priority: "low" },
-    ],
-  },
-];
+/**
+ * No built-in sample numbers: every dataset shown in BizLens comes from the backend, and the
+ * "snapshot" below is filled from the backend's own calculations for the selected dataset.
+ */
+export const PRESET_DATASETS: PresetDatasetMetadata[] = [];
 
-export const DEFAULT_PRESET: PresetDatasetMetadata = PRESET_DATASETS[0];
+/** Shown before any dataset is loaded. All numbers are empty, never invented. */
+export const EMPTY_SNAPSHOT: PresetDatasetMetadata = {
+  id: "",
+  name: "No dataset selected",
+  description: "",
+  source_filename_sanitized: "",
+  status: "empty",
+  row_count: 0,
+  col_count: 0,
+  quality_score: 0,
+  created_at: "",
+  updated_at: "",
+  currency_symbol: "₹",
+  revenue_formatted: "--",
+  revenue_raw: 0,
+  gross_profit_formatted: "--",
+  gross_margin_pct: 0,
+  total_orders: 0,
+  exchange_net: "--",
+  exchange_gross: "--",
+  exchange_insights: "--",
+  exchange_features: "--",
+  exchange_kpis: "--",
+  exchange_solved: "--",
+  map_nodes: 0,
+  map_clusters: 0,
+  map_flows: 0,
+  map_throughput: 0,
+  map_ingestion_stream: "--",
+  map_active_clusters: 0,
+  categories: [],
+  root_anomaly_title: "",
+  root_anomaly_bullets: [],
+  findings: [],
+};
 
-function getPresetMapping(presetId: string): Record<string, ColumnMappingItem> {
-  if (presetId === "ds-tech-hardware") {
-    return {
-      Server_Node_ID: { original_name: "Server_Node_ID", role: "identifier", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Datacenter server hardware node ID" },
-      Telemetry_Timestamp: { original_name: "Telemetry_Timestamp", role: "date", data_type: "TIMESTAMP", confidence: 0.99, confirmed: true, reasoning: "Hardware telemetry timestamp" },
-      Hardware_Revenue: { original_name: "Hardware_Revenue", role: "sales", data_type: "FLOAT", confidence: 1.0, confirmed: true, reasoning: "Hardware contract value" },
-      Units_Shipped: { original_name: "Units_Shipped", role: "quantity", data_type: "INTEGER", confidence: 1.0, confirmed: true, reasoning: "Server chassis volume" },
-      Architecture_Family: { original_name: "Architecture_Family", role: "category", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Compute / accelerator family" },
-      Datacenter_Zone: { original_name: "Datacenter_Zone", role: "region", data_type: "VARCHAR", confidence: 0.98, confirmed: true, reasoning: "Availability deployment zone" },
-      BOM_Unit_Cost: { original_name: "BOM_Unit_Cost", role: "cost", data_type: "FLOAT", confidence: 0.96, confirmed: true, reasoning: "Bill of materials cost" },
-      Net_Margin: { original_name: "Net_Margin", role: "profit", data_type: "FLOAT", confidence: 0.99, confirmed: true, reasoning: "Hardware gross contribution" },
-    };
-  } else if (presetId === "ds-saas-cloud") {
-    return {
-      Subscription_ID: { original_name: "Subscription_ID", role: "identifier", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Unique cloud tenant subscription ID" },
-      Billing_Period: { original_name: "Billing_Period", role: "date", data_type: "DATE", confidence: 0.99, confirmed: true, reasoning: "Subscription billing cycle" },
-      ARR_Amount: { original_name: "ARR_Amount", role: "sales", data_type: "FLOAT", confidence: 1.0, confirmed: true, reasoning: "Annual recurring revenue" },
-      Seats_Contracted: { original_name: "Seats_Contracted", role: "quantity", data_type: "INTEGER", confidence: 1.0, confirmed: true, reasoning: "Licensed active user seats" },
-      Subscription_Tier: { original_name: "Subscription_Tier", role: "category", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Cloud tier subscription plan" },
-      Deployment_Region: { original_name: "Deployment_Region", role: "region", data_type: "VARCHAR", confidence: 0.98, confirmed: true, reasoning: "Cloud provider hosting region" },
-      Hosting_COGS: { original_name: "Hosting_COGS", role: "cost", data_type: "FLOAT", confidence: 0.96, confirmed: true, reasoning: "Cloud compute & infra COGS" },
-      Gross_Contribution: { original_name: "Gross_Contribution", role: "profit", data_type: "FLOAT", confidence: 0.99, confirmed: true, reasoning: "Subscription gross margin" },
-    };
+export const DEFAULT_PRESET: PresetDatasetMetadata = EMPTY_SNAPSHOT;
+
+/**
+ * Builds the dataset snapshot (headline numbers, segment shares, top findings) from the backend.
+ * Anything the dataset can't provide stays empty ("--" / 0 / []).
+ */
+async function buildSnapshot(detail: DatasetDetail): Promise<PresetDatasetMetadata> {
+  const caps = detail.suitability?.capabilities;
+  const base: PresetDatasetMetadata = {
+    ...EMPTY_SNAPSHOT,
+    id: detail.id,
+    name: detail.name,
+    description: detail.description || "",
+    source_filename_sanitized: detail.source_filename_sanitized,
+    status: detail.status,
+    row_count: detail.row_count,
+    col_count: detail.col_count,
+    quality_score: detail.quality_score ?? 0,
+    created_at: detail.created_at,
+    updated_at: detail.updated_at,
+    total_orders: detail.row_count,
+    map_nodes: detail.row_count,
+    exchange_features: `${detail.col_count} Columns`,
+    exchange_gross: `${detail.row_count.toLocaleString()} Rows`,
+  };
+  if (caps && !caps.dashboard) return base;
+
+  const [metricsRes, catRes, regionRes, findingsRes] = await Promise.allSettled([
+    api.queryAnalytics({
+      dataset_id: detail.id,
+      metric_ids: ["total_revenue", "total_orders", "gross_profit", "gross_margin_pct"],
+      compare_to_previous: true,
+    }),
+    api.getBreakdown({ dataset_id: detail.id, dimension_role: "category", metric_ids: ["total_revenue"] }),
+    api.getBreakdown({ dataset_id: detail.id, dimension_role: "region", metric_ids: ["total_revenue"] }),
+    caps && !caps.insights ? Promise.reject(new Error("insights unavailable")) : api.getFindings(detail.id),
+  ]);
+
+  if (metricsRes.status === "fulfilled") {
+    const m = metricsRes.value.metrics || {};
+    const rev = m.total_revenue;
+    if (rev?.is_available !== false && typeof rev?.value === "number") {
+      base.revenue_raw = rev.value;
+      base.revenue_formatted = rev.formatted_value || "--";
+      base.exchange_net = `${rev.formatted_value} Revenue`;
+      base.map_ingestion_stream = rev.formatted_value || "--";
+      base.revenue_delta_pct = typeof rev.delta_pct === "number" ? rev.delta_pct : null;
+    }
+    const gp = m.gross_profit;
+    if (gp?.is_available !== false && typeof gp?.value === "number") {
+      base.gross_profit_formatted = gp.formatted_value || "--";
+    }
+    const gm = m.gross_margin_pct;
+    if (gm?.is_available !== false && typeof gm?.value === "number") {
+      base.gross_margin_pct = gm.value;
+    }
+    const orders = m.total_orders;
+    if (orders?.is_available !== false && typeof orders?.value === "number") {
+      base.total_orders = orders.value;
+    }
   }
-  return {
-    Order_ID: { original_name: "Order_ID", role: "identifier", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Unique primary order identifier" },
-    Order_Date: { original_name: "Order_Date", role: "date", data_type: "DATE", confidence: 0.99, confirmed: true, reasoning: "ISO format transaction date" },
-    Sales: { original_name: "Sales", role: "sales", data_type: "FLOAT", confidence: 1.0, confirmed: true, reasoning: "Gross order currency amount" },
-    Quantity: { original_name: "Quantity", role: "quantity", data_type: "INTEGER", confidence: 1.0, confirmed: true, reasoning: "Order unit volume" },
-    Category: { original_name: "Category", role: "category", data_type: "VARCHAR", confidence: 1.0, confirmed: true, reasoning: "Primary business line taxonomy" },
-    Region: { original_name: "Region", role: "region", data_type: "VARCHAR", confidence: 0.98, confirmed: true, reasoning: "Geographic sales territory" },
-    Cost: { original_name: "Cost", role: "cost", data_type: "FLOAT", confidence: 0.96, confirmed: true, reasoning: "Cost of goods sold" },
-    Profit: { original_name: "Profit", role: "profit", data_type: "FLOAT", confidence: 0.99, confirmed: true, reasoning: "Net gross contribution" },
-    Discount: { original_name: "Discount", role: "discount", data_type: "FLOAT", confidence: 0.95, confirmed: true, reasoning: "Promotional reduction" },
-  };
-}
 
-function presetToDetail(preset: PresetDatasetMetadata): DatasetDetail {
-  return {
-    id: preset.id,
-    name: preset.name,
-    description: preset.description,
-    source_filename_sanitized: preset.source_filename_sanitized,
-    status: preset.status,
-    row_count: preset.row_count,
-    col_count: preset.col_count,
-    quality_score: preset.quality_score,
-    created_at: preset.created_at,
-    updated_at: preset.updated_at,
-    active_version_id: `${preset.id}-v1`,
-    active_mapping: getPresetMapping(preset.id),
-    quality_report: {
-      score: preset.quality_score,
-      components: {
-        completeness: 98.4,
-        consistency: 96.8,
-        validity: 99.2,
-        uniqueness: 99.9,
-        anomaly_freedom: preset.quality_score > 95 ? 98.0 : 91.5,
-      },
-      issues: [],
-      formula_version: "v1.2-audited",
-    },
-    versions: [
-      {
-        id: `${preset.id}-v1`,
-        version_number: 1,
-        row_count: preset.row_count,
-        col_count: preset.col_count,
-        content_hash: `${preset.id}-sha256-hash`,
-        quality_score: preset.quality_score,
-        label: "v1 (Audited Baseline)",
-        created_at: preset.created_at,
-      },
-    ],
-  };
+  const segments =
+    catRes.status === "fulfilled" && catRes.value.length > 0
+      ? catRes.value
+      : regionRes.status === "fulfilled"
+      ? regionRes.value
+      : [];
+  base.categories = segments.map((b) => ({
+    name: String(b.dimension_value),
+    share_pct: b.share_pct,
+    delta_formatted:
+      typeof b.metrics?.total_revenue === "number" && base.revenue_raw
+        ? `${b.share_pct.toFixed(1)}% of revenue`
+        : "--",
+  }));
+  const regionCount = regionRes.status === "fulfilled" ? regionRes.value.length : 0;
+  base.map_clusters = regionCount;
+  base.map_active_clusters = regionCount;
+  base.map_flows = segments.length;
+  base.exchange_kpis = `${base.categories.length} Segments`;
+
+  if (findingsRes.status === "fulfilled") {
+    const fs = findingsRes.value.findings || [];
+    base.findings = fs.map((f) => ({
+      id: f.id,
+      title: f.title,
+      delta: f.evidence?.impact_formatted || "--",
+      risk: f.kind === "risk" ? "High" : f.kind === "anomaly" ? "Medium" : "Low",
+      priority: f.priority,
+    }));
+    base.exchange_insights = `${fs.length} Insights`;
+    base.exchange_solved = `${findingsRes.value.high_priority_count ?? 0} High Priority`;
+    const top = fs.slice(0, 3);
+    if (top.length > 0) {
+      base.root_anomaly_title = top[0].title;
+      base.root_anomaly_bullets = top.map((f) => `${f.title}${f.evidence?.impact_formatted ? ` (${f.evidence.impact_formatted})` : ""}`);
+    }
+  }
+  return base;
 }
 
 interface DatasetState {
@@ -306,26 +226,10 @@ interface DatasetState {
 }
 
 export const useDatasetStore = create<DatasetState>((set, get) => {
-  const initialPresets: DatasetSummary[] = PRESET_DATASETS.map((p) => ({
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    source_filename_sanitized: p.source_filename_sanitized,
-    status: p.status,
-    row_count: p.row_count,
-    col_count: p.col_count,
-    quality_score: p.quality_score,
-    created_at: p.created_at,
-    updated_at: p.updated_at,
-  }));
-
-  const defaultPreset = PRESET_DATASETS[0];
-  const defaultDetail = presetToDetail(defaultPreset);
-
   return {
-    datasets: initialPresets,
-    activeDataset: defaultDetail,
-    activePreset: defaultPreset,
+    datasets: [],
+    activeDataset: null,
+    activePreset: EMPTY_SNAPSHOT,
     transformations: [],
     isLoading: false,
     error: null,
@@ -334,118 +238,49 @@ export const useDatasetStore = create<DatasetState>((set, get) => {
       set({ isLoading: true, error: null });
       try {
         const serverList = await api.getDatasets();
-        // Merge server datasets with presets (preferring server for matching IDs)
-        const serverIds = new Set(serverList.map((d) => d.id));
-        const merged = [
-          ...serverList,
-          ...initialPresets.filter((p) => !serverIds.has(p.id)),
-        ];
-        set({ datasets: merged, isLoading: false });
+        set({ datasets: serverList, isLoading: false });
 
-        // Always select target dataset from server so live version ID is active
+        if (serverList.length === 0) {
+          set({ activeDataset: null, activePreset: EMPTY_SNAPSHOT });
+          return;
+        }
+        // Keep the current dataset if it still exists; otherwise pick the first usable one
         const currentActiveId = get().activeDataset?.id;
-        const targetId = currentActiveId && merged.some((d) => d.id === currentActiveId)
-          ? currentActiveId
-          : merged[0]?.id;
-        if (targetId) {
+        const targetId =
+          currentActiveId && serverList.some((d) => d.id === currentActiveId)
+            ? currentActiveId
+            : (serverList.find((d) => d.suitability?.usable !== false) || serverList[0]).id;
+        if (targetId !== currentActiveId || !get().activePreset.id) {
           await get().selectDataset(targetId);
         }
-      } catch {
-        // Safe graceful fallback to preset catalog
-        set({ datasets: initialPresets, isLoading: false });
-        if (!get().activeDataset) {
-          set({ activeDataset: defaultDetail, activePreset: defaultPreset });
-        }
+      } catch (err: any) {
+        set({ isLoading: false, error: err?.message || "Could not load datasets from the BizLens server." });
       }
     },
 
     selectDataset: async (id: string) => {
       set({ isLoading: true, error: null });
-      const matchedPreset = PRESET_DATASETS.find((p) => p.id === id);
-
       try {
         const detail = await api.getDataset(id);
-        let activePreset: PresetDatasetMetadata;
-        if (matchedPreset) {
-          activePreset = {
-            ...matchedPreset,
-            id: detail.id,
-            name: detail.name,
-            row_count: detail.row_count,
-            col_count: detail.col_count,
-            quality_score: detail.quality_score ?? matchedPreset.quality_score,
-            total_orders: detail.row_count,
-            map_nodes: detail.row_count,
-          };
-        } else {
-          activePreset = {
-            id: detail.id,
-            name: detail.name,
-            description: detail.description || "Uploaded enterprise dataset",
-            source_filename_sanitized: detail.source_filename_sanitized,
-            status: detail.status,
-            row_count: detail.row_count,
-            col_count: detail.col_count,
-            quality_score: detail.quality_score || 92.0,
-            created_at: detail.created_at,
-            updated_at: detail.updated_at,
-            currency_symbol: "₹",
-            revenue_formatted: "--",
-            revenue_raw: 0,
-            gross_profit_formatted: "--",
-            gross_margin_pct: 0,
-            total_orders: detail.row_count,
-            exchange_net: `${detail.row_count.toLocaleString()} Records`,
-            exchange_gross: `${detail.row_count.toLocaleString()} Rows`,
-            exchange_insights: `${Math.max(detail.col_count, 5)}+ Inferred Insights`,
-            exchange_features: `${detail.col_count} Columns`,
-            exchange_kpis: `${detail.col_count} Metrics`,
-            exchange_solved: "Lineage Certified",
-            map_nodes: detail.row_count,
-            map_clusters: Math.max(6, Math.round(detail.row_count / 120)),
-            map_flows: Math.max(4, Math.round(detail.row_count * 0.05)),
-            map_throughput: Math.max(10, Math.round(detail.row_count * 0.08)),
-            map_ingestion_stream: `${detail.name} Ingestion`,
-            map_active_clusters: Math.max(4, Math.round(detail.row_count / 150)),
-            categories: [],
-            root_anomaly_title: `${detail.name} Root-Cause Analysis`,
-            root_anomaly_bullets: [
-              `Processed ${detail.row_count.toLocaleString()} certified rows across ${detail.col_count} inferred columns.`,
-              `Overall data quality score confirmed at ${detail.quality_score?.toFixed(1) || "92.0"}%.`,
-              "Deterministic DuckDB lineage verified 0 hallucinated values.",
-            ],
-            findings: [
-              { id: "opt-1", title: "Automated Variance Mitigation", delta: "+₹6.4L", risk: "Low", priority: "high" },
-              { id: "opt-2", title: "Segment Volume Realignment", delta: "+₹4.1L", risk: "Medium", priority: "medium" },
-              { id: "opt-3", title: "Cross-Channel Efficiency Plan", delta: "+₹3.0L", risk: "Low", priority: "low" },
-            ],
-          };
-        }
-
+        // Show the dataset immediately, then fill the snapshot from backend calculations
         set({
           activeDataset: detail,
-          activePreset: activePreset,
-          isLoading: false,
+          activePreset: { ...EMPTY_SNAPSHOT, id: detail.id, name: detail.name, row_count: detail.row_count, col_count: detail.col_count },
         });
-      } catch (err: any) {
-        console.warn(`Failed to fetch dataset ${id} from server; falling back to preset if available`, err);
-        if (matchedPreset) {
-          set({
-            activePreset: matchedPreset,
-            activeDataset: presetToDetail(matchedPreset),
-            isLoading: false,
-          });
-        } else {
-          set({ error: err.message, isLoading: false });
+        const snapshot = await buildSnapshot(detail);
+        if (get().activeDataset?.id === detail.id) {
+          set({ activePreset: snapshot, isLoading: false });
         }
+      } catch (err: any) {
+        set({ error: err?.message || "Could not load dataset.", isLoading: false });
       }
     },
 
     setActivePreset: (preset: PresetDatasetMetadata) => {
-      set({
-        activePreset: preset,
-        activeDataset: presetToDetail(preset),
-      });
+      // Selecting a snapshot always reloads the real dataset from the server
+      if (preset?.id) {
+        void get().selectDataset(preset.id);
+      }
     },
 
     uploadDataset: async (file: File, name?: string) => {
@@ -476,14 +311,9 @@ export const useDatasetStore = create<DatasetState>((set, get) => {
         }));
         await get().selectDataset(detail.id);
         return detail;
-      } catch {
-        const fallback = PRESET_DATASETS[0];
-        set({
-          activePreset: fallback,
-          activeDataset: presetToDetail(fallback),
-          isLoading: false,
-        });
-        return presetToDetail(fallback);
+      } catch (err: any) {
+        set({ error: err?.message || "Could not load the demo dataset.", isLoading: false });
+        throw err;
       }
     },
 
@@ -503,8 +333,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => {
           if (remaining.length > 0) {
             await get().selectDataset(remaining[0].id);
           } else {
-            const fallback = PRESET_DATASETS[0];
-            set({ activePreset: fallback, activeDataset: presetToDetail(fallback) });
+            set({ activePreset: EMPTY_SNAPSHOT, activeDataset: null });
           }
         }
       } catch (err: any) {
@@ -517,8 +346,9 @@ export const useDatasetStore = create<DatasetState>((set, get) => {
       set({ isLoading: true, error: null });
       try {
         await api.updateColumnMapping(id, mapping);
-        const detail = await api.getDataset(id);
-        set({ activeDataset: detail, isLoading: false });
+        const list = await api.getDatasets();
+        set({ datasets: list });
+        await get().selectDataset(id);
       } catch (err: any) {
         set({ error: err.message, isLoading: false });
         throw err;
@@ -583,9 +413,9 @@ export const useDatasetStore = create<DatasetState>((set, get) => {
       set({ isLoading: true, error: null });
       try {
         await api.activateDatasetVersion(datasetId, versionId);
-        const detail = await api.getDataset(datasetId);
         const list = await api.getDatasets();
-        set({ activeDataset: detail, datasets: list, isLoading: false });
+        set({ datasets: list });
+        await get().selectDataset(datasetId);
       } catch (err: any) {
         set({ error: err.message, isLoading: false });
         throw err;

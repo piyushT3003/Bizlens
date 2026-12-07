@@ -1,6 +1,7 @@
 """BizLens Column Role Inferrer: Two-tier deterministic heuristic and Gemini AI semantic column role classifier with confidence scoring and provenance."""
 
 import re
+import unicodedata
 from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass
 from rapidfuzz import fuzz
@@ -23,46 +24,67 @@ ROLE_TAXONOMY = [
     "discount",
     "id",
     "text",
+    "other",
 ]
+
+# Roles that hold money amounts. A numeric column only gets one of these roles when its
+# NAME says so: a column of big numbers (roll numbers, temperatures, phone numbers) is
+# never treated as revenue just because of its values.
+MONEY_ROLES = {"revenue", "profit", "cost", "margin", "discount"}
+
+# Below this score a column has no real evidence for any role and is labelled "other".
+MIN_ROLE_EVIDENCE = 0.45
+
+ID_TOKENS = {"id", "no", "num", "number", "code", "key", "roll", "uid", "uuid", "pk"}
 
 # Standard synonym dictionaries for enterprise & Indian commerce datasets
 ROLE_SYNONYMS: Dict[str, List[str]] = {
     "date": [
+        "fecha", "datum", "data", "tarikh", "dinank", 
         "date", "order_date", "invoice_date", "txn_date", "timestamp", "created_at",
         "sale_date", "billing_date", "period", "month", "year", "quarter", "day",
         "transaction_date", "ship_date", "dispatch_date"
     ],
     "revenue": [
+        "ventas", "venta", "importe", "ingresos", "umsatz", "vendas", "faturamento", "receita", "ventes", "chiffre_affaires", "fatturato", "bikri", 
         "revenue", "sales", "total_sales", "amount", "total_amount", "gross_sales",
         "turnover", "net_sales", "price", "unit_price", "selling_price", "mrp",
-        "bill_amount", "invoice_value", "total", "subtotal", "gmv", "val", "value"
+        "bill_amount", "invoice_value", "total", "subtotal", "gmv", "amt", "sale_amount",
+        "order_value", "sales_amount", "net_amount", "gross_amount", "income"
     ],
     "profit": [
+        "beneficio", "ganancia", "utilidad", "gewinn", "lucro", "benefice", "munafa", 
         "profit", "net_profit", "gross_profit", "operating_profit", "total_profit",
         "earnings", "net_income", "ebitda", "ebit"
     ],
     "cost": [
+        "coste", "costo", "costos", "costes", "kosten", "custo", "cout", "kharcha", 
         "cost", "cogs", "unit_cost", "purchase_cost", "purchase_price", "expense",
         "wholesale_cost", "cost_price", "procurement_cost", "landed_cost", "expenditure"
     ],
     "quantity": [
+        "cantidad", "menge", "anzahl", "quantidade", "quantite", "quantita", "matra", 
         "quantity", "qty", "units", "units_sold", "volume", "count", "items",
         "order_qty", "sales_volume", "pieces", "nos", "packages", "stock"
     ],
     "category": [
+        "categoria", "kategorie", "categorie", "familia", "rubro", 
         "category", "sub_category", "department", "dept", "product_category", "segment",
         "line", "group", "class", "family", "product_type", "vertical", "division"
     ],
     "region": [
+        "region", "ciudad", "pais", "estado", "provincia", "stadt", "land", "cidade", "ville", "pays", "regione", 
         "state", "city", "region", "zone", "territory", "province", "country",
         "district", "location", "hub", "pincode", "postal_code", "zip", "place",
         "destination", "origin", "area"
     ],
     "product": [
+        "producto", "articulo", "produkt", "artikel", "produto", "produit", 
         "product", "product_name", "item", "item_name", "sku", "description",
         "product_description", "title", "item_description", "article", "model"
     ],
     "customer": [
+        "cliente", "kunde", "client", 
         "customer", "customer_name", "client", "client_name", "buyer", "account_name",
         "consumer", "customer_id", "party_name", "dealer", "distributor"
     ],
@@ -101,6 +123,13 @@ class RoleInference:
     confirmed: bool = False
 
 
+def _tokens(text: str) -> List[str]:
+    """Splits a column name into lowercase words: 'Order_Date' / 'orderDate' -> ['order', 'date']."""
+    text = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+    return [t for t in re.split(r"[^a-zA-Z0-9]+", text.lower()) if t]
+
+
 class ColumnRoleInferrer:
     def infer_roles(
         self,
@@ -113,6 +142,8 @@ class ColumnRoleInferrer:
         for col_name, profile in profiles.items():
             inference = self._infer_single_column(profile)
             inferences[col_name] = inference
+
+        self._demote_unit_values(inferences)
 
         # If any columns have low confidence (< 0.85) and Gemini API key is configured, refine via Gemini
         low_confidence_cols = [
@@ -129,6 +160,30 @@ class ColumnRoleInferrer:
 
         return inferences
 
+    @staticmethod
+    def _demote_unit_values(inferences: Dict[str, RoleInference]) -> None:
+        """A per-unit price or cost must never be summed as revenue or cost when the file
+        also has a real total (or BizLens derived one as quantity x unit price)."""
+        unit_words = {"price", "rate", "mrp", "unit", "each", "per"}
+
+        def is_unit(col: str) -> bool:
+            low = col.lower()
+            return bool(set(_tokens(col)) & unit_words) or low.startswith("unit") or low.endswith("price")
+
+        for role in ("revenue", "cost"):
+            cols = [c for c, inf in inferences.items() if inf.suggested_role == role]
+            if len(cols) < 2:
+                continue
+            unit_cols = [c for c in cols if is_unit(c)]
+            totals = [c for c in cols if c not in unit_cols]
+            if not totals:
+                continue
+            for c in unit_cols:
+                inf = inferences[c]
+                inf.alternative_roles = [(role, inf.confidence)] + inf.alternative_roles[:2]
+                inf.suggested_role = "other"
+                inf.reasoning = f"per-unit value; totals come from '{totals[0]}'"
+
     def _infer_single_column(self, profile: ColumnProfile) -> RoleInference:
         """Tier 1: High-precision deterministic heuristic scoring."""
         name = profile.column_name.lower()
@@ -138,24 +193,37 @@ class ColumnRoleInferrer:
         scores: Dict[str, float] = {role: 0.05 for role in ROLE_TAXONOMY}
         reasons: Dict[str, List[str]] = {role: [] for role in ROLE_TAXONOMY}
 
-        # 1. Exact Name Matches
+        # 1. Name matches. Synonyms are matched as whole name parts ("humidity" must not
+        # match "id", "roll_no" must not match "no" inside another word).
+        tokens = set(_tokens(name)) | set(_tokens(orig))
         for role, syns in ROLE_SYNONYMS.items():
             if name in syns or orig in syns:
                 scores[role] += 0.85
                 reasons[role].append(f"exact name match '{orig}'")
-            else:
-                # Token or substring matches
-                for s in syns:
-                    if s in name or s in orig:
-                        scores[role] += 0.50
-                        reasons[role].append(f"contains keyword '{s}'")
-                        break
-                    # Fuzzy match
-                    ratio = fuzz.token_sort_ratio(orig, s)
-                    if ratio > 85:
-                        scores[role] += 0.45
-                        reasons[role].append(f"fuzzy match '{s}' ({ratio}%)")
-                        break
+                continue
+            for s in syns:
+                s_tokens = _tokens(s)
+                if s_tokens and all(t in tokens for t in s_tokens):
+                    scores[role] += 0.55
+                    reasons[role].append(f"name contains '{s}'")
+                    break
+                if len(s) >= 5 and (s in name or s in orig):
+                    scores[role] += 0.50
+                    reasons[role].append(f"contains keyword '{s}'")
+                    break
+                ratio = fuzz.token_sort_ratio(orig, s)
+                if len(s) >= 5 and ratio > 88:
+                    scores[role] += 0.45
+                    reasons[role].append(f"fuzzy match '{s}' ({ratio}%)")
+                    break
+
+        # "total_cost" or "total_profit" contain the revenue word "total" but are not sales.
+        if tokens & {"cost", "costs", "cogs", "expense", "expenses", "spend", "coste", "costo", "custo", "kosten"}:
+            scores["revenue"] = max(0.0, scores["revenue"] - 0.45)
+        if tokens & {"profit", "margin", "earnings"}:
+            scores["revenue"] = max(0.0, scores["revenue"] - 0.45)
+
+        has_id_token = bool(tokens & ID_TOKENS)
 
         # 2. Semantic Data Type & Value Distribution Signals
         if family == "temporal":
@@ -174,16 +242,23 @@ class ColumnRoleInferrer:
                     scores["discount"] += 0.30
                     reasons["margin"].append("fractional range (0 to 1)")
 
-                # If large monetary magnitude
+                # Value magnitude only strengthens a money role the column NAME already
+                # suggests; on its own it never makes a column revenue or cost.
                 if max_v is not None and max_v > 1000:
-                    scores["revenue"] += 0.25
-                    scores["cost"] += 0.20
-                    reasons["revenue"].append(f"large positive magnitude (max: {max_v})")
+                    for role in ("revenue", "cost", "profit"):
+                        if scores[role] > 0.3:
+                            scores[role] += 0.15
+                            reasons[role].append(f"large positive magnitude (max: {max_v})")
 
-                # If pure integer with high count
-                if "INT" in profile.duckdb_type and zeros >= 0:
-                    scores["quantity"] += 0.20
+                # Integer columns only count as quantity when the name supports it.
+                if "INT" in profile.duckdb_type and scores["quantity"] > 0.3:
+                    scores["quantity"] += 0.15
                     reasons["quantity"].append("integer count distribution")
+
+                # Numeric identifiers (roll_no, emp_id, pincode-like codes)
+                if has_id_token and scores["id"] < 0.5 and max(scores[r] for r in MONEY_ROLES | {"quantity"}) < 0.5:
+                    scores["id"] += 0.60
+                    reasons["id"].append("numeric identifier name")
 
         elif family == "categorical":
             # Categorical cannot be revenue or cost
@@ -204,7 +279,7 @@ class ColumnRoleInferrer:
 
             # Unique / ID check
             if profile.is_unique or profile.cardinality_ratio > 0.8:
-                if any(k in name for k in ["id", "no", "code", "num", "key"]):
+                if has_id_token or name.endswith("id"):
                     scores["id"] += 0.60
                     reasons["id"].append("high uniqueness with ID suffix")
                 else:
@@ -216,7 +291,7 @@ class ColumnRoleInferrer:
                 if any(k in name for k in ["priority", "mode", "ship_mode", "status"]):
                     scores["category"] = max(0.05, scores["category"] - 0.30)
                 else:
-                    scores["category"] += 0.35
+                    scores["category"] += 0.45
                     reasons["category"].append(f"discrete cardinality ({profile.distinct_count} unique classes)")
 
             if name in ("category", "product_category", "productcategory", "item_category", "department"):
@@ -226,6 +301,12 @@ class ColumnRoleInferrer:
         # Sort candidates by score
         sorted_candidates = sorted(scores.items(), key=lambda x: x[1], reverse=True)
         top_role, top_score = sorted_candidates[0]
+        if top_score < MIN_ROLE_EVIDENCE:
+            # No real evidence for any business role: never guess (a tie used to fall
+            # through to "revenue", turning temperatures into sales).
+            top_role = "other" if family == "numeric" else "text"
+            top_score = 0.5
+            reasons[top_role] = ["no business-role evidence in name or values"]
         # Normalize score into [0.1, 0.99]
         normalized_confidence = min(0.99, max(0.20, round(top_score, 2)))
 

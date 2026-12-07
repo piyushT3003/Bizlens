@@ -27,6 +27,7 @@ from app.schemas.analytics import (
     TrajectoryPointSchema,
     TrajectoryResponse,
 )
+from app.services.dataset_suitability import require as require_suitability
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -138,6 +139,7 @@ def execute_analytics_query(
     dataset, version, role_to_col = _resolve_dataset_and_mapping(
         db, current_user, payload.dataset_id
     )
+    require_suitability(db, dataset.id, "dashboard")
 
     query_res = analytics_engine.execute_query(
         parquet_path=Path(version.parquet_path),
@@ -212,6 +214,7 @@ def execute_breakdown_query(
     dataset, version, role_to_col = _resolve_dataset_and_mapping(
         db, current_user, payload.dataset_id
     )
+    require_suitability(db, dataset.id, "dashboard")
 
     target_dim = payload.dimension_column or payload.dimension_role or "category"
 
@@ -302,6 +305,7 @@ def get_monthly_trajectory(
     dataset, version, role_to_col = _resolve_dataset_and_mapping(
         db, current_user, dataset_id
     )
+    require_suitability(db, dataset.id, "dashboard")
 
     parquet_file = Path(version.parquet_path)
     if not parquet_file.exists():

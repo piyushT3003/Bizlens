@@ -16,6 +16,7 @@ import duckdb
 from sqlalchemy.orm import Session
 
 from app.core.logging import logger
+from app.core.config import settings
 from app.core.errors import NotFoundError
 from app.db.models import Dataset, DatasetVersion, ColumnMapping, UserSetting
 from app.services.analytics_engine import format_metric_value

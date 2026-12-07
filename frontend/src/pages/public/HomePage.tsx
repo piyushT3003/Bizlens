@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AICore } from "@/components/visuals/AICore";
+import { ExplodedStack } from "@/components/visuals/ExplodedStack";
 import { AmbientBackground } from "@/components/ui/Ambient";
 import { Button } from "@/components/ui/Button";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -32,35 +32,35 @@ export const HomePage: React.FC = () => {
     {
       id: "quality",
       title: "Data Quality Copilot",
-      desc: "Deterministic cleaning, deduplication, type inference, and automated quality scoring.",
+      desc: "Fixes currency text, date formats, blank and total rows on upload, then scores what is left.",
       icon: Database,
       link: "/product#quality",
     },
     {
       id: "analytics",
       title: "Deterministic Analytics",
-      desc: "DuckDB columnar engine executing strictly cataloged metric formulas with 100% calculation lineage.",
+      desc: "Revenue, profit, margin and trends computed in DuckDB, each traceable to the query behind it.",
       icon: BarChart3,
       link: "/product#analytics",
     },
     {
       id: "ask",
       title: "Ask BizLens AI",
-      desc: "Conversational business intelligence guarded by numerical verification and 'Show Your Work' lineage.",
+      desc: "Ask in plain English. Every figure in the answer is checked against the computed data.",
       icon: Sparkles,
       link: "/product#ask",
     },
     {
       id: "whatif",
       title: "What-If Scenario Simulator",
-      desc: "Microeconomic price elasticity models, variance waterfall bridges, and 5x5 sensitivity heatmaps.",
+      desc: "Move price, volume or cost and see the effect on revenue and profit before you commit.",
       icon: Sliders,
       link: "/product#whatif",
     },
     {
       id: "decisions",
       title: "Decision Support & Findings",
-      desc: "Statistical root-cause decomposition paired with actionable 1-click mitigation plans.",
+      desc: "Spikes, drops and outliers found for you, with what drove them and what to do next.",
       icon: TrendingUp,
       link: "/product#decisions",
     },
@@ -88,19 +88,15 @@ export const HomePage: React.FC = () => {
     <div className="min-h-screen text-text-main flex flex-col justify-between relative overflow-hidden">
       <AmbientBackground intensity="strong" />
       {/* Top Public Sticky Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-surface-border/70 bg-surface-base/75 backdrop-blur-2xl gloss-sheen px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-40 border-b border-transparent chrome-glass hairline-bottom px-6 py-3.5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-brand-orange text-white flex items-center justify-center shadow-glowSm">
+          <div className="w-8 h-8 rounded-xl brand-gem text-white flex items-center justify-center">
             <Eye className="w-5 h-5" />
           </div>
           <span className="font-display font-bold text-lg text-text-main tracking-tight">BizLens</span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-text-muted">
-          <Link to="/showcase" className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-orange/15 border border-brand-orange/40 text-brand-orange hover:bg-brand-orange/25 font-semibold text-xs transition-colors">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Master Showcase</span>
-          </Link>
           <Link to="/product" className="hover:text-text-main transition-colors">Product</Link>
           <Link to="/how-it-works" className="hover:text-text-main transition-colors">How It Works</Link>
           <Link to="/demo" className="hover:text-text-main transition-colors">Demo</Link>
@@ -108,7 +104,9 @@ export const HomePage: React.FC = () => {
         </nav>
 
         <div className="flex items-center gap-3">
-          <ThemeSwitcher />
+          <div className="hidden md:block">
+            <ThemeSwitcher />
+          </div>
           <Link to="/login" className="text-xs font-semibold text-text-main hover:text-brand-orange px-3 py-1.5">
             Sign In
           </Link>
@@ -119,101 +117,64 @@ export const HomePage: React.FC = () => {
       </header>
 
       {/* Hero Section (Replicating Master Image Panel 2: Intelligence Exchange) */}
-      <section className="relative z-10 px-6 py-16 lg:py-24 max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-12 w-full">
+      <section className="relative z-10 px-6 pt-14 pb-10 lg:pt-20 lg:pb-16 max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-10 w-full min-h-[calc(100vh-64px)]">
 
         {/* Left Copy */}
-        <div className="flex-1 text-center lg:text-left space-y-6 z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-brand-orange/35 bg-brand-orange/10 backdrop-blur-md text-brand-orange text-xs font-bold tracking-wide shadow-glowSm">
-            <Zap className="w-3.5 h-3.5" />
-            <span>Quantum Horizon Ecosystem</span>
-          </div>
-
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-text-main leading-[1.08] hero-headline-metallic">
-            Turn Your Data Into <span className="text-gradient-luxury">Decisions.</span>
+        <div className="flex-1 text-center lg:text-left space-y-7 z-10 max-w-xl">
+          <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.6rem] font-semibold text-text-main leading-[0.98] hero-title">
+            Analytics calculates.
+            <br />
+            AI explains.
           </h1>
 
-          <p className="text-lg text-text-muted max-w-xl font-normal leading-relaxed">
-            Analyze. Understand. Decide. A deterministic enterprise intelligence engine paired with guardrailed Gemini AI explanation.
+          <p className="text-lg text-text-muted leading-relaxed max-w-[34rem]">
+            Drop in a sales file with messy amounts and any date format. BizLens computes every
+            figure with DuckDB, Gemini explains what changed, and a guardrail checks each number it
+            writes against the data.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
             <Button
               variant="primary"
-              size="md"
-              className="px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
+              size="lg"
+              className="whitespace-nowrap"
               onClick={() => navigate("/signup")}
               icon={<ArrowRight className="w-4 h-4" />}
             >
-              Get Started Free
+              Get started free
             </Button>
             <Button
               variant="secondary"
-              size="md"
-              className="px-4 py-2.5 text-sm font-semibold whitespace-nowrap"
-              onClick={() => navigate("/showcase")}
-              icon={<Sparkles className="w-4 h-4 text-brand-orange" />}
-            >
-              Master Showcase
-            </Button>
-            <Button
-              variant="ghost"
-              size="md"
-              className="px-4 py-2.5 text-sm font-semibold whitespace-nowrap border border-surface-border/60 hover:border-brand-orange/40"
+              size="lg"
+              className="whitespace-nowrap"
               onClick={() => navigate("/demo")}
             >
-              Explore Live Demo
+              Try the live demo
             </Button>
           </div>
 
-          <div className="pt-4 flex items-center justify-center lg:justify-start gap-6 text-xs text-text-muted">
+          <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-sm text-text-muted">
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-status-positive" />
-              Works with CSV & Excel
+              CSV, Excel, JSON and Parquet
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-status-positive" />
-              Zero Hallucinated Numbers
+              No made-up numbers
             </span>
           </div>
         </div>
 
-        {/* Right 3D Visual with Orbiting KPI Chips (Panel 2 Showcase) */}
-        <div className="flex-1 flex items-center justify-center relative w-full max-w-md lg:max-w-none">
-          {/* Orbiting Chip 1: Top-Left */}
-          <div className="absolute -top-4 -left-4 z-20 animate-float-3d">
-            <GlassCard tilt hoverGlow className="px-3.5 py-2 border-brand-orange/40 shadow-glowSm card-3d">
-              <span className="text-[10px] uppercase font-bold text-text-muted block">Sample Data</span>
-              <span className="text-sm font-bold text-text-main tabular-nums">₹12.48 L Net Sales</span>
-            </GlassCard>
-          </div>
-
-          {/* Orbiting Chip 2: Bottom-Right */}
-          <div className="absolute -bottom-4 -right-4 z-20 animate-float-3d [animation-delay:2s]">
-            <GlassCard tilt hoverGlow className="px-3.5 py-2 border-brand-orange/40 shadow-glowSm card-3d">
-              <span className="text-[10px] uppercase font-bold text-text-muted block">Target Analysis</span>
-              <span className="text-sm font-bold text-status-positive tabular-nums">+31.4% Gross Margin</span>
-            </GlassCard>
-          </div>
-
-          {/* Orbiting Chip 3: Middle-Right (Parallax Depth) */}
-          <div className="absolute top-1/2 -right-8 -translate-y-1/2 z-20 hidden sm:block animate-float-3d [animation-delay:4s]">
-            <GlassCard tilt hoverGlow className="px-3 py-1.5 border-brand-orange/30 shadow-glowSm card-3d">
-              <span className="text-[10px] uppercase font-bold text-text-muted block">Verified Lineage</span>
-              <span className="text-xs font-bold text-brand-orange tabular-nums">100% Fact Grounded</span>
-            </GlassCard>
-          </div>
-
-          {/* Central AI Core (Panel 2) */}
-          <div className="relative p-6 rounded-full bg-gradient-to-b from-brand-orange/15 to-transparent">
-            <AICore mode="hero" size={340} />
-          </div>
+        {/* Right: the pipeline as an exploded 3D stack */}
+        <div className="flex-1 w-full max-w-[640px] hidden sm:block">
+          <ExplodedStack />
         </div>
       </section>
 
       {/* Compatibility Badge Strip */}
       <section className="relative z-10 px-6 py-5 border-y border-surface-border/80 bg-surface-card/45 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs font-semibold text-text-muted">
-          <span className="text-brand-orange font-bold uppercase tracking-wider text-[11px]">Interoperable With</span>
+          <span className="text-text-main font-semibold">Reads and runs on</span>
           <span className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-brand-orange" /> CSV & TSV
           </span>
@@ -235,12 +196,11 @@ export const HomePage: React.FC = () => {
       {/* Feature Cards Grid (Row of 5 Capabilities) */}
       <section className="relative z-10 px-6 py-16 max-w-7xl mx-auto w-full">
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs font-bold uppercase tracking-wider text-brand-orange">Enterprise Capabilities</span>
-          <h2 className="text-2xl sm:text-3xl font-display font-bold text-text-main mt-1">
-            Engineered for Grounded Business Decisions
+          <h2 className="text-3xl sm:text-4xl font-display font-semibold text-text-main">
+            Everything between a spreadsheet and a decision
           </h2>
-          <p className="text-xs text-text-muted mt-2">
-            From raw spreadsheet ingestion to microeconomic scenario simulations and executive PDF export.
+          <p className="text-sm text-text-muted mt-3">
+            Clean the file, read the numbers, test a change and send the report, in one place.
           </p>
         </div>
 
@@ -262,8 +222,8 @@ export const HomePage: React.FC = () => {
                   <div className="w-9 h-9 rounded-xl bg-brand-orange/15 border border-brand-orange/30 flex items-center justify-center text-brand-orange group-hover:bg-brand-orange group-hover:text-white transition-colors">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <h3 className="text-sm font-bold text-text-main">{feat.title}</h3>
-                  <p className="text-[11px] text-text-muted leading-relaxed">{feat.desc}</p>
+                  <h3 className="text-base font-display font-semibold text-text-main">{feat.title}</h3>
+                  <p className="text-[13px] text-text-muted leading-relaxed">{feat.desc}</p>
                 </div>
                 <div className="pt-2 text-xs font-semibold text-brand-orange flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                   <span>Explore</span>
@@ -278,12 +238,11 @@ export const HomePage: React.FC = () => {
       {/* "How It Works" 3 Steps Section */}
       <section className="relative z-10 px-6 py-16 max-w-7xl mx-auto w-full border-t border-surface-border/70">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-brand-orange">Architecture in Action</span>
-          <h2 className="text-2xl sm:text-3xl font-display font-bold text-text-main mt-1">
-            How BizLens Works
+          <h2 className="text-3xl sm:text-4xl font-display font-semibold text-text-main">
+            How BizLens works
           </h2>
-          <p className="text-xs text-text-muted mt-2">
-            Strict separation between deterministic calculations and generative narrative explanations.
+          <p className="text-sm text-text-muted mt-3">
+            The numbers come from SQL. The words come from AI. Neither does the other's job.
           </p>
         </div>
 
@@ -298,9 +257,9 @@ export const HomePage: React.FC = () => {
               hoverLift
               className="p-6 space-y-3 card-3d"
             >
-              <div className="text-3xl font-display font-black text-brand-orange/40">{s.num}</div>
-              <h3 className="text-base font-bold text-text-main">{s.title}</h3>
-              <p className="text-xs text-text-muted leading-relaxed">{s.desc}</p>
+              <div className="text-5xl font-display font-semibold step-num">{s.num}</div>
+              <h3 className="text-lg font-display font-semibold text-text-main">{s.title}</h3>
+              <p className="text-sm text-text-muted leading-relaxed">{s.desc}</p>
             </GlassCard>
           ))}
         </div>
@@ -310,18 +269,15 @@ export const HomePage: React.FC = () => {
       <section className="relative z-10 px-6 py-12 max-w-7xl mx-auto w-full">
         <GlowBorder active>
           <GlassCard variant="showcase" tilt hoverGlow className="p-8 sm:p-12 text-center space-y-6 flex flex-col items-center border-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-orange">
-              Zero Guesswork. 100% Deterministic.
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-text-main max-w-xl">
-              Start transforming enterprise spreadsheets into certified business intelligence.
+            <h2 className="text-3xl sm:text-4xl font-display font-semibold text-text-main max-w-xl">
+              Bring a file. Leave with an answer you can defend.
             </h2>
             <div className="flex flex-wrap items-center justify-center gap-4">
               <Button variant="primary" size="lg" onClick={() => navigate("/signup")}>
-                Get Started with Demo Data
+                Start with demo data
               </Button>
               <Button variant="secondary" size="lg" onClick={() => navigate("/product")}>
-                Read Architectural Blueprint
+                See how it is built
               </Button>
             </div>
           </GlassCard>
@@ -336,7 +292,7 @@ export const HomePage: React.FC = () => {
               <Eye className="w-3.5 h-3.5" />
             </div>
             <span className="font-bold text-text-main text-sm">BizLens</span>
-            <span>— Quantum Horizon Enterprise Ecosystem</span>
+            <span>Decision intelligence you can check</span>
           </div>
           <div className="flex items-center gap-6">
             <Link to="/product" className="hover:text-text-main">Product</Link>

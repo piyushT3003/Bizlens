@@ -12,6 +12,7 @@ vi.mock("@/lib/api", async () => {
     api: {
       ...actual.api,
       getForecastObservatory: vi.fn(),
+      simulateScenario: vi.fn(),
     },
   };
 });
@@ -63,7 +64,7 @@ vi.mock("@/hooks/useDataset", async (importOriginal) => {
         name: "Sample Retail Q3",
         active_version_id: "v-1",
       },
-      activePreset: actual.PRESET_DATASETS[0],
+      activePreset: { ...actual.EMPTY_SNAPSHOT, id: "test-ds-1", name: "Sample Retail Q3" },
       setActivePreset: vi.fn(),
     }),
   };
@@ -201,7 +202,7 @@ describe("Forecast Observatory Workspace (Phase 10)", () => {
     expect(screen.getByText(/Repeating weekly\/monthly peaks have been de-trended/i)).toBeInTheDocument();
   });
 
-  it("renders honest warning banner when status is insufficient_history", async () => {
+  it("shows the crying bot (no forecast numbers) when status is insufficient_history", async () => {
     const insufficientData: apiModule.ForecastObservatoryData = {
       ...mockObservatoryData,
       status: "insufficient_history",
@@ -219,8 +220,9 @@ describe("Forecast Observatory Workspace (Phase 10)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Insufficient Temporal History for Forecasting/i)).toBeInTheDocument();
+      expect(screen.getByText(/Snap! Try another/i)).toBeInTheDocument();
       expect(screen.getByText(/Not enough history to forecast/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Backtest Accuracy/i)).not.toBeInTheDocument();
     });
   });
 
@@ -312,7 +314,10 @@ describe("Forecast Observatory Workspace (Phase 10)", () => {
       expect(screen.getByText(/Financial Variance Waterfall/i)).toBeInTheDocument();
     });
 
-    // Switch to Sensitivity view
+    // Switch to Sensitivity view (grid comes from the backend What-If engine)
+    vi.mocked(apiModule.api.simulateScenario).mockResolvedValue({
+      sensitivity_matrix: [[{ price_delta_pct: 0, cost_delta_pct: 0, simulated_profit: 100, profit_formatted: "₹100", profit_delta_pct: 0, is_baseline: true }]],
+    } as any);
     fireEvent.click(screen.getByRole("button", { name: /Sensitivity Matrix/i }));
     await waitFor(() => {
       expect(screen.getByText(/Price × Cost Profit Sensitivity Matrix/i)).toBeInTheDocument();

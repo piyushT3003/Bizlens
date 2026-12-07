@@ -15,6 +15,7 @@ from app.db.models import User, Dataset, DatasetVersion, ColumnMapping, QualityR
 from app.services.ingestion import ingestion_engine, sanitize_column_name
 from app.services.profiler import data_profiler
 from app.services.role_inferrer import role_inferrer, ROLE_TAXONOMY
+from app.services.dataset_suitability import assess as assess_suitability, DatasetUnsuitableError
 from app.schemas.dataset import (
     DatasetSummary,
     DatasetDetailResponse,
@@ -101,7 +102,17 @@ async def upload_dataset(
                 "reasoning": inf.reasoning,
             }
 
-        # 4. Save to Database
+        # 4. Reject files BizLens cannot analyse (no revenue column, too few rows, ...)
+        suitability = assess_suitability(mapping_dict, ingest_res.row_count, Path(ingest_res.parquet_path))
+        if not suitability["usable"]:
+            _discard_ingested_files(Path(ingest_res.parquet_path))
+            raise DatasetUnsuitableError(
+                "Snap! This dataset can't be analysed. " + suitability["reasons"][0],
+                suitability["reasons"],
+                "upload",
+            )
+
+        # 5. Save to Database
         dataset = Dataset(
             id=dataset_id,
             user_id=current_user.id,
@@ -144,7 +155,10 @@ async def upload_dataset(
                 "uniqueness": profile_res.quality_score.uniqueness,
                 "anomaly_freedom": profile_res.quality_score.anomaly_freedom,
             },
-            issues=profile_res.issues,
+            issues=[
+                {"column": None, "severity": "info", "code": "AUTO_CLEANED", "message": note}
+                for note in ingest_res.cleaning_notes
+            ] + list(profile_res.issues or []),
             formula_version="v1.0",
         )
         db.add(quality_report)
@@ -179,6 +193,11 @@ def list_datasets(
             if d.active_version_id
             else None
         )
+        summary_mapping = (
+            db.query(ColumnMapping).filter(ColumnMapping.version_id == active_ver.id).first()
+            if active_ver
+            else None
+        )
         summaries.append(
             DatasetSummary(
                 id=d.id,
@@ -192,6 +211,11 @@ def list_datasets(
                 quality_score=active_ver.quality_score if active_ver else None,
                 created_at=d.created_at.isoformat() if d.created_at else "",
                 updated_at=d.updated_at.isoformat() if d.updated_at else "",
+                # Column-based check only (no data scan) to keep the list fast
+                suitability=assess_suitability(
+                    summary_mapping.mapping if summary_mapping else None,
+                    active_ver.row_count if active_ver else 0,
+                ),
             )
         )
     return summaries
@@ -280,7 +304,9 @@ def get_dataset_preview(
 
         query = f"SELECT * FROM read_parquet('{parquet_posix}') LIMIT {limit} OFFSET {offset}"
         rows_df = con.execute(query).df()
-        rows_records = rows_df.fillna("").to_dict(orient="records")
+        # Empty cells become "" (fillna("") on the whole frame fails for nullable integer columns)
+        rows_df = rows_df.astype(object).where(rows_df.notna(), "")
+        rows_records = rows_df.to_dict(orient="records")
 
         return DatasetPreviewResponse(
             dataset_id=dataset.id,
@@ -372,7 +398,16 @@ def update_column_mapping(
     mapping_record.mapping = updated_dict
     db.commit()
 
-    return {"message": "Column mapping updated successfully.", "mapping": updated_dict}
+    version = db.query(DatasetVersion).filter(DatasetVersion.id == dataset.active_version_id).first()
+    suitability = None
+    if version:
+        try:
+            parquet = version.resolved_parquet_path
+        except Exception:
+            parquet = None
+        suitability = assess_suitability(updated_dict, version.row_count or 0, parquet)
+
+    return {"message": "Column mapping updated successfully.", "mapping": updated_dict, "suitability": suitability}
 
 
 @router.post("/demo")
@@ -415,6 +450,18 @@ def delete_dataset(
     db.commit()
 
     return {"message": f"Dataset '{dataset.name}' has been deleted."}
+
+
+def _discard_ingested_files(parquet_path: Path) -> None:
+    """Removes the Parquet written for a rejected upload so nothing is left behind."""
+    try:
+        if parquet_path.exists():
+            parquet_path.unlink()
+        parent = parquet_path.parent
+        if parent.exists() and not any(parent.iterdir()):
+            parent.rmdir()
+    except Exception as e:
+        logger.warning("Could not remove rejected upload files: %s", e)
 
 
 def _build_detail_response(
@@ -470,7 +517,16 @@ def _build_detail_response(
             formula_version=quality_report.formula_version,
         )
 
+    suitability = None
+    if version is not None:
+        try:
+            parquet = version.resolved_parquet_path
+        except Exception:
+            parquet = None
+        suitability = assess_suitability(mapping.mapping if mapping else None, version.row_count or 0, parquet)
+
     return DatasetDetailResponse(
+        suitability=suitability,
         id=dataset.id,
         name=dataset.name,
         description=dataset.description,

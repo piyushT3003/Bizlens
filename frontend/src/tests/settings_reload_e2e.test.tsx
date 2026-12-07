@@ -54,7 +54,7 @@ vi.mock("@/lib/api", async () => {
 
 const validSettingsData: apiModule.SettingsData = {
   profile: {
-    display_name: "Piyush Toddale",
+    display_name: "Piyush Tandale",
     email: "piyush@bizlens.ai",
     role: "Lead Analytics Architect",
     status: "active",
@@ -116,7 +116,7 @@ describe("Settings Navigation, Reload & Scale Verification", () => {
     document.documentElement.style.removeProperty("--accent-intensity");
   });
 
-  it("renders AppShell and SettingsPage with Piyush Toddale, initial 'P', and 100% scale", async () => {
+  it("renders AppShell and SettingsPage with Piyush Tandale, initial 'P', and 100% scale", async () => {
     render(
       <MemoryRouter initialEntries={["/app/settings"]}>
         <Routes>
@@ -132,9 +132,9 @@ describe("Settings Navigation, Reload & Scale Verification", () => {
       expect(screen.getByText("Platform Settings")).toBeInTheDocument();
     });
 
-    // 2. Verify display name input shows "Piyush Toddale" (NOT Alexander)
+    // 2. Verify display name input shows "Piyush Tandale" (NOT Alexander)
     const displayNameInput = screen.getByLabelText(/Display Name/i) as HTMLInputElement;
-    expect(displayNameInput.value).toBe("Piyush Toddale");
+    expect(displayNameInput.value).toBe("Piyush Tandale");
     expect(displayNameInput.value).not.toContain("Alexander");
 
     // 3. Verify Configuration Crystal initial is "P"
@@ -182,9 +182,9 @@ describe("Settings Navigation, Reload & Scale Verification", () => {
       expect(screen.getByText("Platform Settings")).toBeInTheDocument();
     });
 
-    // Verify name has been purified to Piyush Toddale
+    // Verify name has been purified to Piyush Tandale
     const displayNameInput = screen.getByLabelText(/Display Name/i) as HTMLInputElement;
-    expect(displayNameInput.value).toBe("Piyush Toddale");
+    expect(displayNameInput.value).toBe("Piyush Tandale");
     expect(displayNameInput.value).not.toContain("Alexander");
 
     // Verify Crystal initial is "P"

@@ -56,7 +56,7 @@ export const SettingsPage: React.FC = () => {
   const [settingsData, setSettingsData] = useState<SettingsData | null>(storeSettings);
 
   // Form states initialized from persistent store
-  const [displayName, setDisplayName] = useState(storeSettings.profile.display_name || "Piyush Toddale");
+  const [displayName, setDisplayName] = useState(storeSettings.profile.display_name || "Piyush Tandale");
   const [email, setEmail] = useState(storeSettings.profile.email || "piyush@bizlens.ai");
   const [role, setRole] = useState(storeSettings.profile.role || "Lead Analytics Architect");
   const [currency, setCurrency] = useState(storeSettings.preferences.currency || "INR");
@@ -109,7 +109,7 @@ export const SettingsPage: React.FC = () => {
         setSettingsData(data);
         const safeName = data.profile.display_name && !data.profile.display_name.includes("Alexander") && !data.profile.display_name.includes("Offline")
           ? data.profile.display_name
-          : "Piyush Toddale";
+          : "Piyush Tandale";
         setDisplayName(safeName);
         setEmail(data.profile.email);
         setRole(data.profile.role || "Lead Analytics Architect");
@@ -370,7 +370,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const initialLetter = displayName ? displayName.trim().charAt(0).toUpperCase() : "P";
-  const completionPercentage = settingsData?.completion_percentage ?? 92;
+  const completionPercentage = settingsData?.completion_percentage ?? 0;
 
   const facetList = [
     { label: "Profile", status: settingsData?.facets?.profile ?? Boolean(displayName.trim() && role.trim()), desc: "Name & role verified" },
@@ -1082,7 +1082,7 @@ export const SettingsPage: React.FC = () => {
                 variant="secondary"
                 size="md"
                 onClick={() => {
-                  setDisplayName("Piyush Toddale");
+                  setDisplayName("Piyush Tandale");
                   setRole("Lead Analytics Architect");
                   setCurrency("INR");
                   setNumberGrouping("lakh_crore");

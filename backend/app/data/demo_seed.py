@@ -1,5 +1,6 @@
 """BizLens Demo Seed: Generates high-fidelity Indian commerce retail dataset 'Sample Retail Q3' with deterministic calculation consistency and verified column mapping."""
 
+from typing import Optional
 import uuid
 import random
 from datetime import datetime, timedelta

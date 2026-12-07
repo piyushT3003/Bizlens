@@ -99,6 +99,18 @@ export interface QualityCopilotResponse {
   guardrail_result: Record<string, any>;
 }
 
+export type DatasetCapability = "dashboard" | "insights" | "forecast" | "what_if" | "reports" | "ask";
+
+/** Which panels a dataset can power, decided by the backend from the dataset's real columns. */
+export interface DatasetSuitability {
+  level: "ready" | "limited" | "unusable";
+  usable: boolean;
+  reasons: string[];
+  capabilities: Record<DatasetCapability, boolean>;
+  missing: Partial<Record<DatasetCapability, string[]>>;
+  detected_roles?: Record<string, string[]>;
+}
+
 export interface DatasetSummary {
   id: string;
   name: string;
@@ -111,6 +123,7 @@ export interface DatasetSummary {
   quality_score?: number;
   created_at: string;
   updated_at: string;
+  suitability?: DatasetSuitability | null;
 }
 
 export interface DatasetDetail extends DatasetSummary {
@@ -282,7 +295,7 @@ export interface SuggestedPrompt {
   context_type: string;
 }
 
-class ApiError extends Error {
+export class ApiError extends Error {
   code: string;
   status: number;
   details?: any;
@@ -294,6 +307,19 @@ class ApiError extends Error {
     this.status = status;
     this.details = details;
   }
+}
+
+/** True when the backend refused because the dataset cannot power the requested panel. */
+export function isDatasetUnsuitableError(err: unknown): err is ApiError {
+  return !!err && typeof err === "object" && (err as any).code === "DATASET_UNSUITABLE";
+}
+
+/** Reasons the backend gave for refusing a dataset (falls back to the error message). */
+export function unsuitableReasons(err: unknown): string[] {
+  const e = err as any;
+  const reasons = e?.details?.reasons;
+  if (Array.isArray(reasons) && reasons.length) return reasons.map(String);
+  return e?.message ? [String(e.message).replace(/^Snap! /, "")] : [];
 }
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -758,14 +784,14 @@ export const api = {
           try {
             const parsed = JSON.parse(cached);
             if (parsed.profile?.display_name && parsed.profile.display_name.includes("Alexander")) {
-              parsed.profile.display_name = "Piyush Toddale";
+              parsed.profile.display_name = "Piyush Tandale";
             }
             return parsed;
           } catch {}
         }
       }
       const rawStoredName = typeof window !== "undefined" ? localStorage.getItem("bizlens_display_name") : null;
-      const safeDisplayName = rawStoredName && !rawStoredName.includes("Alexander") ? rawStoredName : "Piyush Toddale";
+      const safeDisplayName = rawStoredName && !rawStoredName.includes("Alexander") ? rawStoredName : "Piyush Tandale";
       return {
         profile: {
           display_name: safeDisplayName,

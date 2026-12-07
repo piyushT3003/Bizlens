@@ -1,0 +1,465 @@
+/*
+ * BizLens premium layer — "obsidian glass".
+ *
+ * Surfaces are graphite glass slabs floating above a lit scene. Orange is light, not
+ * paint: it appears where something is active, important or under the cursor.
+ * Loaded after index.css so it refines the base tokens and components.
+ */
+
+/* ---------------------------------------------------------------- tokens */
+:root,
+html[data-theme="dark"] {
+  --bg-base: #050507;
+  --bg-surface: #0B0B0E;
+  --bg-surface-subtle: rgba(255, 255, 255, 0.035);
+  --bg-card: rgba(17, 16, 19, 0.72);
+  --bg-drawer: #0D0C10;
+  --bg-modal: #111015;
+  --bg-tile: rgba(255, 255, 255, 0.035);
+  --bg-tile-elevated: rgba(255, 255, 255, 0.055);
+  --bg-tile-subtle: rgba(255, 255, 255, 0.025);
+  --bg-tile-hover: rgba(255, 255, 255, 0.07);
+  --border-color: rgba(255, 255, 255, 0.075);
+  --border-hover: rgba(255, 154, 60, 0.42);
+  --text-main: #F6F1EC;
+  --text-muted: #A29A93;
+
+  --glow-sm: 0 0 0 1px rgba(255, 122, 26, 0.18), 0 6px 18px -6px rgba(255, 122, 26, 0.45);
+  --glow-md: 0 0 0 1px rgba(255, 122, 26, 0.3), 0 10px 30px -8px rgba(255, 122, 26, 0.6);
+  --glow-lg: 0 0 0 1px rgba(255, 122, 26, 0.4), 0 16px 48px -10px rgba(255, 122, 26, 0.7);
+
+  /* Elevation: contact shadow + ambient shadow + specular top edge */
+  --elev-1: 0 1px 0 0 rgba(255, 255, 255, 0.05) inset, 0 1px 2px rgba(0, 0, 0, 0.6),
+    0 8px 24px -12px rgba(0, 0, 0, 0.8);
+  --elev-2: 0 1px 0 0 rgba(255, 255, 255, 0.08) inset, 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 24px 48px -16px rgba(0, 0, 0, 0.9), 0 30px 60px -30px rgba(255, 110, 20, 0.25);
+  --elev-3: 0 1px 0 0 rgba(255, 255, 255, 0.1) inset, 0 4px 10px rgba(0, 0, 0, 0.5),
+    0 40px 80px -20px rgba(0, 0, 0, 0.95);
+  --rim-color: rgba(255, 176, 102, 0.95);
+  --sheen-color: rgba(255, 170, 90, 0.08);
+}
+
+html[data-theme="light"] {
+  --elev-1: 0 1px 0 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(60, 30, 10, 0.06),
+    0 10px 24px -14px rgba(60, 30, 10, 0.22);
+  --elev-2: 0 1px 0 0 rgba(255, 255, 255, 1) inset, 0 2px 4px rgba(60, 30, 10, 0.06),
+    0 26px 50px -20px rgba(60, 30, 10, 0.3);
+  --elev-3: 0 4px 10px rgba(60, 30, 10, 0.08), 0 40px 80px -24px rgba(60, 30, 10, 0.35);
+  --rim-color: rgba(255, 122, 26, 0.75);
+  --sheen-color: rgba(255, 140, 50, 0.07);
+}
+
+html[data-theme="hybrid"] {
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  --elev-2: 0 2px 4px rgba(0, 0, 0, 0.3), 0 26px 50px -18px rgba(0, 0, 0, 0.6);
+  --elev-3: 0 40px 80px -20px rgba(0, 0, 0, 0.7);
+  --rim-color: rgba(255, 122, 26, 0.8);
+  --sheen-color: rgba(255, 140, 50, 0.06);
+}
+
+/* ---------------------------------------------------------------- type */
+body {
+  font-family: "Geist Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, .font-display {
+  font-family: "Bricolage Grotesque Variable", "Geist Variable", sans-serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.022em;
+}
+
+h1 { letter-spacing: -0.035em; }
+
+/* Big numbers read as instruments: tabular, tight, display face */
+.text-2xl.font-bold, .text-3xl.font-bold, .text-2xl.font-extrabold, .text-3xl.font-extrabold,
+.text-4xl, .text-5xl, .kpi-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+/* Small all-caps labels: calmer tracking so they recede behind content */
+.uppercase.text-\[10px\], .uppercase.text-\[11px\], .uppercase.text-xs {
+  letter-spacing: 0.06em;
+}
+
+::selection {
+  background: rgba(255, 122, 26, 0.35);
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------- scene */
+body {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(255, 110, 20, 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(255, 150, 60, 0.05), transparent 60%),
+    var(--bg-base);
+}
+
+.scene-grain {
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode: overlay;
+}
+
+html[data-theme="light"] .scene-grain { opacity: 0.035; mix-blend-mode: multiply; }
+
+.scene-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+html[data-theme="light"] .scene-vignette { display: none; }
+
+/* A perspective floor that recedes to a lit horizon; it tilts gently with the pointer */
+.scene-floor {
+  position: fixed;
+  left: -25%;
+  right: -25%;
+  bottom: -38vh;
+  height: 90vh;
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: 50% 0%;
+  transform: perspective(900px) rotateX(74deg) translate3d(calc(var(--px, 0px) * -1.6), 0, 0);
+  background-image:
+    linear-gradient(rgba(255, 140, 50, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 140, 50, 0.16) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 60%, transparent 100%);
+  animation: floorDrift 18s linear infinite;
+  opacity: 0.5;
+}
+
+html[data-theme="light"] .scene-floor { opacity: 0.25; }
+
+@keyframes floorDrift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 72px, 0 0; }
+}
+
+.scene-horizon {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 14vh;
+  height: 2px;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 150, 60, 0.55), transparent);
+  filter: blur(1px);
+  box-shadow: 0 0 60px 18px rgba(255, 110, 20, 0.12);
+  opacity: 0.7;
+}
+
+/* ---------------------------------------------------------------- glass slabs */
+:where(.slab) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 38%),
+    var(--bg-card);
+  box-shadow: var(--elev-1);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  isolation: isolate;
+}
+
+html[data-theme="light"] :where(.slab) {
+  background: linear-gradient(180deg, #fff, rgba(255, 252, 249, 0.92));
+}
+
+/* Specular sheen that follows the pointer across the face of the slab */
+.slab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--lit, 0);
+  transition: opacity 0.5s ease;
+  background: radial-gradient(520px circle at var(--lx, 50%) var(--ly, 0%), var(--sheen-color), transparent 55%);
+}
+
+/* Rim light: the border catches light from the cursor, even on nearby slabs */
+.slab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: calc(var(--lit, 0) * 1.35);
+  transition: opacity 0.5s ease;
+  background: radial-gradient(340px circle at var(--lx, 50%) var(--ly, 0%), var(--rim-color), transparent 62%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+:where(.slab > *) { position: relative; z-index: 1; }
+
+/* Raised: a slab that responds to the hand lifts toward the viewer */
+.slab-raise {
+  transform: perspective(1200px) rotateX(var(--card-rx, 0deg)) rotateY(var(--card-ry, 0deg))
+    translate3d(0, var(--lift, 0px), 0);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s ease, border-color 0.3s ease;
+  will-change: transform;
+}
+
+.slab-raise:hover {
+  --lift: -3px;
+  box-shadow: var(--elev-2);
+  border-color: var(--border-hover);
+}
+
+/* ---------------------------------------------------------------- buttons */
+.btn-3d-primary {
+  background: linear-gradient(180deg, #FF9442 0%, #FF7A1A 48%, #F0620A 100%) !important;
+  border: 1px solid rgba(255, 196, 140, 0.55) !important;
+  box-shadow:
+    0 1px 0 0 rgba(255, 236, 214, 0.65) inset,
+    0 -2px 0 0 rgba(150, 50, 0, 0.35) inset,
+    0 3px 0 0 #A8400A,
+    0 10px 24px -8px rgba(255, 110, 20, 0.75) !important;
+  text-shadow: 0 1px 0 rgba(120, 40, 0, 0.35);
+  transform: translateY(0);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.2s ease !important;
+}
+
+.btn-3d-primary:hover {
+  filter: brightness(1.06) saturate(1.05);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 0 rgba(255, 236, 214, 0.7) inset,
+    0 -2px 0 0 rgba(150, 50, 0, 0.35) inset,
+    0 4px 0 0 #A8400A,
+    0 16px 34px -10px rgba(255, 110, 20, 0.9) !important;
+}
+
+.btn-3d-primary:active {
+  transform: translateY(3px) !important;
+  box-shadow:
+    0 1px 0 0 rgba(255, 236, 214, 0.4) inset,
+    0 0 0 0 #A8400A,
+    0 4px 10px -4px rgba(255, 110, 20, 0.6) !important;
+}
+
+.btn-3d-secondary {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)) !important;
+  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.08) inset, 0 2px 0 0 rgba(0, 0, 0, 0.5),
+    0 8px 18px -10px rgba(0, 0, 0, 0.9) !important;
+}
+
+html[data-theme="light"] .btn-3d-secondary {
+  background: linear-gradient(180deg, #fff, #FBF4EE) !important;
+  box-shadow: 0 1px 0 0 #fff inset, 0 2px 0 0 rgba(120, 70, 30, 0.12), 0 8px 18px -10px rgba(120, 70, 30, 0.35) !important;
+}
+
+.btn-3d-secondary:active { transform: translateY(2px); }
+
+/* ---------------------------------------------------------------- chrome */
+.chrome-glass {
+  background: linear-gradient(180deg, rgba(12, 11, 14, 0.82), rgba(12, 11, 14, 0.62)) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+html[data-theme="light"] .chrome-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 250, 246, 0.75)) !important;
+}
+
+.hairline-bottom { position: relative; }
+.hairline-bottom::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 150, 60, 0.35) 30%, rgba(255, 255, 255, 0.08) 70%, transparent);
+  pointer-events: none;
+}
+
+/* Active navigation: a lit glass key, not a flat orange slab */
+.nav-key {
+  background: linear-gradient(180deg, rgba(255, 140, 50, 0.28), rgba(255, 110, 20, 0.12)) !important;
+  border: 1px solid rgba(255, 160, 80, 0.45);
+  box-shadow:
+    0 1px 0 0 rgba(255, 220, 190, 0.35) inset,
+    0 10px 24px -12px rgba(255, 110, 20, 0.8),
+    -3px 0 18px -6px rgba(255, 122, 26, 0.6);
+}
+
+.nav-key::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #FFB347, #FF7A1A);
+  box-shadow: 0 0 12px 2px rgba(255, 122, 26, 0.8);
+}
+
+html[data-theme="light"] .nav-key {
+  background: linear-gradient(180deg, rgba(255, 140, 50, 0.18), rgba(255, 122, 26, 0.08)) !important;
+}
+
+/* Brand mark: a small faceted gem */
+.brand-gem {
+  background: conic-gradient(from 210deg at 50% 45%, #FFD2A1, #FF7A1A 30%, #B3410B 55%, #FF9A3C 80%, #FFD2A1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 -3px 6px rgba(120, 30, 0, 0.45) inset,
+    0 8px 20px -6px rgba(255, 110, 20, 0.85);
+}
+
+/* ---------------------------------------------------------------- inputs */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: rgba(255, 150, 60, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(255, 122, 26, 0.18), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+:focus-visible { outline-color: #FF9A3C; }
+
+input[type="range"] { accent-color: #FF7A1A; }
+
+/* ---------------------------------------------------------------- scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 140, 50, 0.3) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 140, 50, 0.22);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 140, 50, 0.45); }
+
+/* ---------------------------------------------------------------- motion safety */
+@media (prefers-reduced-motion: reduce) {
+  .scene-floor { animation: none; }
+  .slab-raise { transform: none !important; }
+}
+
+html[data-motion="off"] .scene-floor { animation: none; }
+html[data-motion="off"] .slab-raise { transform: none !important; }
+
+/* ---------------------------------------------------------------- hero stack */
+.stack-plane {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.01) 45%),
+    rgba(14, 13, 16, 0.97);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 40px 80px -30px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.stack-plane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+  pointer-events: none;
+}
+
+.stack-plane-mid {
+  border-color: rgba(255, 150, 60, 0.35);
+  box-shadow: 0 1px 0 rgba(255, 220, 190, 0.12) inset, 0 0 40px -10px rgba(255, 122, 26, 0.45),
+    0 40px 80px -30px rgba(0, 0, 0, 0.9);
+}
+
+.stack-plane-top {
+  border-color: rgba(255, 176, 102, 0.6);
+  background:
+    linear-gradient(135deg, rgba(255, 150, 60, 0.16), rgba(255, 255, 255, 0.02) 50%),
+    rgba(20, 16, 14, 0.98);
+  box-shadow: 0 1px 0 rgba(255, 230, 200, 0.25) inset, 0 0 60px -8px rgba(255, 122, 26, 0.6),
+    0 50px 90px -30px rgba(0, 0, 0, 0.95);
+}
+
+.stack-tag {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFB066;
+}
+
+.stack-fact {
+  color: #FFB347;
+  border-bottom: 1px dashed rgba(255, 179, 71, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.stack-pillar {
+  position: absolute;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: linear-gradient(180deg, rgba(255, 176, 102, 0.9), rgba(255, 122, 26, 0.15));
+  box-shadow: 0 0 8px rgba(255, 122, 26, 0.7);
+  pointer-events: none;
+}
+
+html[data-theme="light"] .stack-plane {
+  background: linear-gradient(135deg, #fff, rgba(255, 248, 242, 0.92));
+  border-color: rgba(200, 120, 60, 0.25);
+  box-shadow: 0 40px 80px -30px rgba(120, 60, 20, 0.35);
+}
+html[data-theme="light"] .stack-plane::before {
+  background-image:
+    linear-gradient(rgba(120, 60, 20, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 60, 20, 0.05) 1px, transparent 1px);
+}
+html[data-theme="light"] .stack-tag { color: #C2410C; }
+html[data-theme="light"] .stack-fact { color: #C2410C; }
+
+.hero-title {
+  letter-spacing: -0.038em;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6E7DA 55%, #C9B4A3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+}
+html[data-theme="light"] .hero-title {
+  background: linear-gradient(180deg, #1A1210 0%, #3B2A22 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.step-num {
+  background: linear-gradient(180deg, #FFB347, rgba(255, 122, 26, 0.15));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: -0.04em;
+}

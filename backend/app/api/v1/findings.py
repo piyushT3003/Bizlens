@@ -16,6 +16,7 @@ from app.schemas.finding import (
     FindingExplainResponse,
 )
 from app.services.findings_engine import findings_engine, format_currency_val, _format_currency_inr
+from app.services.dataset_suitability import require as require_suitability
 
 router = APIRouter(prefix="/findings", tags=["findings"])
 
@@ -57,6 +58,7 @@ def get_dataset_findings(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieves all proactive findings for the dataset, auto-evaluating with DuckDB if not yet computed."""
+    require_suitability(db, dataset_id, "insights")
     dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
     if not dataset and dataset_id in ["ds-retail-q3", "f80dfee4-98fe-4fa0-82c2-32d0b2e8f2ac"]:
         alt_id = "f80dfee4-98fe-4fa0-82c2-32d0b2e8f2ac" if dataset_id == "ds-retail-q3" else "ds-retail-q3"

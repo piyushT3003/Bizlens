@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { Search, Bell, Menu, User as UserIcon, Moon, Sun, Layers, LogOut, Sparkles, Check, Plus, Database } from "lucide-react";
+import { Search, Bell, Menu, User as UserIcon, Moon, Sun, Layers, LogOut, Check, Plus, Database } from "lucide-react";
 import { DatasetVersionPill } from "@/components/ui/DatasetVersionPill";
 import { useThemeStore } from "@/hooks/useTheme";
 import { useDatasetStore } from "@/hooks/useDataset";
@@ -26,7 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const rawName = settings.profile.display_name;
   const displayName = rawName && !rawName.includes("Alexander") && !rawName.includes("Offline")
     ? rawName
-    : "Piyush Toddale";
+    : "Piyush Tandale";
   const firstName = displayName.split(" ")[0] || "Piyush";
   const initialLetter = displayName.charAt(0).toUpperCase() || "P";
   const userEmail = settings.profile.email || "piyush@bizlens.ai";
@@ -88,7 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header
       className={cn(
-        "h-16 px-4 lg:px-6 flex items-center justify-between border-b border-surface-border bg-surface-main/80 backdrop-blur-2xl glass-panel gloss-sheen sticky top-0 z-50 select-none",
+        "h-16 px-4 lg:px-6 flex items-center justify-between border-b border-transparent chrome-glass hairline-bottom sticky top-0 z-50 select-none",
         className
       )}
     >
@@ -116,16 +116,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Right: Quick Search, Dataset Pill, Notifications, Profile */}
       <div className="flex items-center gap-3">
-        {/* Master Showcase Shortcut */}
-        <Link
-          to="/showcase"
-          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-brand-orange/30 bg-brand-orange/10 hover:bg-brand-orange/20 text-xs font-semibold text-brand-orange transition-all micro-press hover-glow-ambient"
-          title="Master UI Showcase Blueprint"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Showcase</span>
-        </Link>
-
         {/* Command Palette Trigger */}
         <button
           onClick={onOpenCommandPalette}
@@ -141,9 +131,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Dataset Pill & Dropdown Switcher */}
         <div className="relative inline-flex items-center" ref={datasetDropdownRef}>
           <DatasetVersionPill
-            datasetName={activeDataset?.name || "Sample Retail Q3"}
+            datasetName={activeDataset?.name || "No dataset"}
             versionLabel={activeDataset?.versions?.[0]?.label?.split(" ")?.[0] || "v1"}
-            qualityScore={activeDataset?.quality_score || 94}
+            qualityScore={activeDataset?.quality_score ?? 0}
             onClick={toggleDatasetDropdown}
           />
 
@@ -180,7 +170,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <div className="overflow-hidden pr-2">
                         <div className="truncate font-semibold">{d.name}</div>
                         <div className="text-[10px] text-text-muted">
-                          {d.row_count?.toLocaleString()} rows • {d.quality_score?.toFixed(0) || 94}% quality
+                          {d.row_count?.toLocaleString()} rows
+                          {d.quality_score != null ? ` • ${d.quality_score.toFixed(0)}% quality` : ""}
+                          {d.suitability?.level === "unusable" && <span className="text-status-critical"> • can't be analysed</span>}
+                          {d.suitability?.level === "limited" && <span className="text-status-warning"> • some panels unavailable</span>}
                         </div>
                       </div>
                       {isSelected && <Check className="w-4 h-4 text-brand-orange shrink-0" />}

@@ -22,6 +22,23 @@ from app.schemas.dataset import TransformationStats, TransformationPreviewRespon
 from app.services.profiler import data_profiler
 
 
+
+def _title_case(value):
+    if value is None:
+        return None
+    return " ".join(w[:1].upper() + w[1:].lower() for w in str(value).split())
+
+
+def _connect() -> "duckdb.DuckDBPyConnection":
+    """In-memory DuckDB connection with BizLens helper functions registered."""
+    con = duckdb.connect(":memory:")
+    try:
+        varchar = duckdb.sqltype("VARCHAR")  # DuckDB >= 0.10 (duckdb.typing was removed in 2.0)
+    except AttributeError:
+        from duckdb.typing import VARCHAR as varchar  # older DuckDB
+    con.create_function("bizlens_title_case", _title_case, [varchar], varchar, null_handling="special")
+    return con
+
 class TransformationService:
     def _fetch_records(self, con: duckdb.DuckDBPyConnection, query: str) -> List[Dict[str, Any]]:
         cursor = con.execute(query)
@@ -249,7 +266,8 @@ class TransformationService:
                 sample_diff_query = f'SELECT * FROM dataset WHERE "{col}" IN ({src_list}) LIMIT 10'
                 summary_msg = f"Standardized {len(mapping)} category aliases in '{col}'."
             elif case_rule == "title":
-                transform_expr = f'INITCAP(TRIM("{col}"))'
+                # DuckDB has no INITCAP; bizlens_title_case is registered on the connection (see _connect)
+                transform_expr = f'bizlens_title_case(TRIM(CAST("{col}" AS VARCHAR)))'
                 sample_diff_query = f'SELECT * FROM dataset WHERE "{col}" IS NOT NULL LIMIT 10'
                 summary_msg = f"Converted categories in '{col}' to Title Case."
             elif case_rule == "upper":
@@ -337,7 +355,7 @@ class TransformationService:
         if not parquet_path.exists():
             raise NotFoundError(f"Parquet file {parquet_path} does not exist.")
 
-        con = duckdb.connect(":memory:")
+        con = _connect()
         try:
             parquet_posix = parquet_path.as_posix()
             con.execute(f"CREATE VIEW dataset AS SELECT * FROM read_parquet('{parquet_posix}')")
@@ -418,7 +436,7 @@ class TransformationService:
         if not parquet_path.exists():
             raise NotFoundError(f"Parquet source file {parquet_path} does not exist.")
 
-        con = duckdb.connect(":memory:")
+        con = _connect()
         try:
             parquet_posix = parquet_path.as_posix()
             con.execute(f"CREATE VIEW dataset AS SELECT * FROM read_parquet('{parquet_posix}')")

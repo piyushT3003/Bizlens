@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import resolve_parquet_path
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import BizLensError, NotFoundError, ValidationError
 from app.core.logging import logger
 from app.db.session import get_db
 from app.db.models import User, Dataset, Report
@@ -22,6 +22,7 @@ from app.schemas.report import (
     DatasetPeriodsResponse,
 )
 from app.services.report_generator import report_generator
+from app.services.dataset_suitability import require as require_suitability
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -104,6 +105,7 @@ def generate_report(
     current_user: User = Depends(get_current_user),
 ):
     """Generate an immutable management report with ReportLab PDF and sanitized CSV."""
+    require_suitability(db, payload.dataset_id, "reports")
     # 1. Resolve Dataset
     dataset: Optional[Dataset] = None
     if payload.dataset_id and payload.dataset_id not in ("default", "demo"):
@@ -287,6 +289,13 @@ def download_report_pdf(
 
     resolved_pdf = resolve_parquet_path(report.pdf_path) if report.pdf_path else None
     if not resolved_pdf or not resolved_pdf.exists():
+        from app.services.report_generator import HAS_REPORTLAB
+        if not HAS_REPORTLAB:
+            raise BizLensError(
+                "PDF_UNAVAILABLE",
+                "PDF export needs the 'reportlab' package on the server (pip install reportlab). The CSV export still works.",
+                status_code=503,
+            )
         raise NotFoundError("PDF Document not found", {"report_id": report_id})
 
     filename = f"BizLens_{report.type}_{report_id[:8]}.pdf"

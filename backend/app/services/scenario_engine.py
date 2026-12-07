@@ -45,61 +45,28 @@ def _format_currency_inr(value: float) -> str:
         return f"{sign}₹{abs_v:,.2f}"
 
 
-def _format_units(value: int) -> str:
-    abs_v = abs(value)
+def _format_units(value: int, unit: str = "units") -> str:
+    abs_v = abs(int(round(value)))
     sign = "-" if value < 0 else ""
     if abs_v >= 10_000_000:
-        return f"{sign}{abs_v / 10_000_000:.2f} Cr units"
+        return f"{sign}{abs_v / 10_000_000:.2f} Cr {unit}"
     elif abs_v >= 100_000:
-        return f"{sign}{abs_v / 100_000:.2f} L units"
+        return f"{sign}{abs_v / 100_000:.2f} L {unit}"
     else:
-        return f"{sign}{abs_v:,} units"
+        return f"{sign}{abs_v:,} {unit}"
 
 
-PRESET_CONFIGS: Dict[str, Dict[str, Any]] = {
-    "ds-retail-q3": {
-        "name": "Sample Retail Q3",
-        "revenue": 11_293_000.0,
-        "volume_units": 12_480,
-        "cogs": 8_842_420.0,
-        "gross_profit": 2_450_580.0,
-        "gross_margin_pct": 21.7,
-        "avg_unit_price": 904.89,
-        "avg_unit_cost": 708.53,
-        "elasticity": -0.80,
-        "marketing_elasticity": 0.25,
-        "variable_cost_ratio": 0.65,
-        "fixed_cost_ratio": 0.35,
-    },
-    "ds-tech-hardware": {
-        "name": "Global Tech Hardware 2026",
-        "revenue": 24_850_000.0,
-        "volume_units": 28_940,
-        "cogs": 16_351_300.0,
-        "gross_profit": 8_498_700.0,
-        "gross_margin_pct": 34.2,
-        "avg_unit_price": 858.67,
-        "avg_unit_cost": 565.01,
-        "elasticity": -0.65,
-        "marketing_elasticity": 0.35,
-        "variable_cost_ratio": 0.75,
-        "fixed_cost_ratio": 0.25,
-    },
-    "ds-saas-cloud": {
-        "name": "SaaS Enterprise Cloud Subscriptions",
-        "revenue": 8_450_000.0,
-        "volume_units": 18_450,
-        "cogs": 2_112_500.0,
-        "gross_profit": 6_337_500.0,
-        "gross_margin_pct": 75.0,
-        "avg_unit_price": 458.00,
-        "avg_unit_cost": 114.50,
-        "elasticity": -0.45,
-        "marketing_elasticity": 0.40,
-        "variable_cost_ratio": 0.30,
-        "fixed_cost_ratio": 0.70,
-    },
-}
+DEFAULT_MARKETING_ELASTICITY = 0.25
+DEFAULT_PRICE_ELASTICITY = -0.80
+DEFAULT_VARIABLE_COST_RATIO = 0.65
+METHODOLOGY_NOTE = (
+    "Volume response: Delta Q = Q0 * epsilon * (Delta P / P0). Variable COGS scales with simulated volume; "
+    "fixed operating costs stay the same. Baseline revenue, cost and volume are summed from your dataset."
+)
+
+
+def _q(col: str) -> str:
+    return '"' + col.replace('"', '""') + '"'
 
 
 class ScenarioEngine:
@@ -110,161 +77,110 @@ class ScenarioEngine:
         db: Session,
         dataset_id: str,
     ) -> Tuple[DatasetVersion, Dict[str, Any], ElasticityAssumptions]:
-        """Loads dataset version, column mappings, and calculates baseline totals from Parquet or calibrated preset."""
-        # Check calibrated preset first
-        if dataset_id in PRESET_CONFIGS:
-            cfg = PRESET_CONFIGS[dataset_id]
-            real_ds = db.query(Dataset).filter(Dataset.name == cfg["name"]).first()
-            if real_ds and real_ds.active_version_id:
-                version = db.query(DatasetVersion).filter(DatasetVersion.id == real_ds.active_version_id).first()
-            else:
-                first_v = db.query(DatasetVersion).first()
-                version = first_v or DatasetVersion(
-                    id=f"{dataset_id}-v1",
-                    dataset_id=dataset_id,
-                    version_number=1,
-                    row_count=cfg["volume_units"],
-                    col_count=14,
-                    content_hash=f"{dataset_id}-hash"
-                )
+        """Calculates the baseline (revenue, cost, volume) from the dataset's own Parquet file.
 
-            baseline_facts = {
-                "revenue": cfg["revenue"],
-                "volume_units": cfg["volume_units"],
-                "cogs": cfg["cogs"],
-                "gross_profit": cfg["gross_profit"],
-                "gross_margin_pct": cfg["gross_margin_pct"],
-                "avg_unit_price": cfg["avg_unit_price"],
-                "avg_unit_cost": cfg["avg_unit_cost"],
-            }
-            assumptions = ElasticityAssumptions(
-                price_elasticity=cfg["elasticity"],
-                marketing_elasticity=cfg["marketing_elasticity"],
-                variable_cost_ratio=cfg["variable_cost_ratio"],
-                fixed_cost_ratio=cfg["fixed_cost_ratio"],
-                source=f"Calibrated from {cfg['name']} historical telemetry (DuckDB)",
-                methodology_note="Volume response calibrated via Delta Q = Q0 * epsilon * (Delta P / P0). Variable COGS scales with simulated volume; fixed operating costs remain invariant.",
-            )
-            return version, baseline_facts, assumptions
+        Nothing is invented: if the dataset has no revenue column or no cost/profit column the
+        what-if panel cannot run, and a DatasetUnsuitableError explains what is missing.
+        """
+        from app.services.dataset_suitability import DatasetUnsuitableError
 
-        dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+        dataset = db.query(Dataset).filter(Dataset.id == dataset_id, Dataset.deleted_at.is_(None)).first()
         if not dataset:
-            # Check by name or partial match
-            dataset = db.query(Dataset).filter(Dataset.name.ilike(f"%{dataset_id}%")).first()
-        if not dataset:
-            # Fallback to first dataset or retail preset
-            dataset = db.query(Dataset).first()
-        if not dataset:
-            return self.get_baseline_facts(db, "ds-retail-q3")
+            raise NotFoundError(f"Dataset '{dataset_id}' not found.")
 
         version = (
-            db.query(DatasetVersion)
-            .filter(DatasetVersion.id == dataset.active_version_id)
-            .first()
+            db.query(DatasetVersion).filter(DatasetVersion.id == dataset.active_version_id).first()
+            if dataset.active_version_id
+            else None
         )
         if not version:
-            version = db.query(DatasetVersion).first()
-        if not version:
-            return self.get_baseline_facts(db, "ds-retail-q3")
+            raise NotFoundError(f"Dataset '{dataset.name}' has no active version.")
 
         parquet_path = version.resolved_parquet_path
         if not parquet_path.exists():
-            return self.get_baseline_facts(db, "ds-retail-q3")
+            raise NotFoundError(f"Data file for dataset '{dataset.name}' is missing on disk.")
 
-        mapping_record = (
-            db.query(ColumnMapping)
-            .filter(ColumnMapping.version_id == version.id)
-            .first()
-        )
+        mapping_record = db.query(ColumnMapping).filter(ColumnMapping.version_id == version.id).first()
         column_roles: Dict[str, str] = {}
         if mapping_record and mapping_record.mapping:
             for col_name, item in mapping_record.mapping.items():
-                if isinstance(item, dict) and "role" in item:
+                if isinstance(item, dict) and item.get("role") and item["role"] not in column_roles:
                     column_roles[item["role"]] = col_name
 
-        sales_col = column_roles.get("sales")
+        sales_col = column_roles.get("revenue") or column_roles.get("sales")
         quantity_col = column_roles.get("quantity")
         cost_col = column_roles.get("cost")
+        profit_col = column_roles.get("profit")
 
-        # Query baseline aggregation via DuckDB
-        con = duckdb.connect()
-        try:
-            p_str = str(parquet_path).replace("\\", "/")
-            con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{p_str}')")
-
-            # Resolve actual columns if not explicitly mapped
-            table_cols = [c[0] for c in con.execute("DESCRIBE t").fetchall()]
-            if not sales_col:
-                for cand in ["sales", "revenue", "total_sales", "amount", "final_amount"]:
-                    if cand in table_cols:
-                        sales_col = cand
-                        break
-            if not sales_col:
-                for c in table_cols:
-                    if any(s in c.lower() for s in ["sale", "rev", "amt", "price"]):
-                        sales_col = c
-                        break
-
-            if not quantity_col:
-                for cand in ["quantity", "units", "unit_count", "item_count", "qty"]:
-                    if cand in table_cols:
-                        quantity_col = cand
-                        break
-
-            if not cost_col:
-                for cand in ["cost", "cogs", "total_cost", "unit_cost"]:
-                    if cand in table_cols:
-                        cost_col = cand
-                        break
-
-            # Execute baseline totals
-            sales_expr = f"SUM({sales_col})" if sales_col else "1000000.0"
-            qty_expr = f"SUM({quantity_col})" if quantity_col else "COUNT(*)"
-            cost_expr = f"SUM({cost_col})" if cost_col else f"{sales_expr} * 0.68"
-
-            query = f"""
-                SELECT 
-                    COALESCE({sales_expr}, 0.0) as base_revenue,
-                    COALESCE({qty_expr}, 1) as base_units,
-                    COALESCE({cost_expr}, 0.0) as base_cost
-                FROM t
-            """
-            row = con.execute(query).fetchone()
-            base_rev = float(row[0]) if row and row[0] is not None else 10_000_000.0
-            base_qty = int(row[1]) if row and row[1] is not None else 50_000
-            if base_qty <= 0:
-                base_qty = 1
-
-            # If cost not provided or calculated as zero, assume standard 32% margin
-            base_cogs = float(row[2]) if row and row[2] is not None and float(row[2]) > 0 else base_rev * 0.68
-
-            base_gp = base_rev - base_cogs
-            base_margin_pct = (base_gp / base_rev * 100.0) if base_rev > 0 else 32.0
-            avg_price = base_rev / base_qty
-            avg_cost = base_cogs / base_qty
-
-            baseline_facts = {
-                "revenue": base_rev,
-                "volume_units": base_qty,
-                "cogs": base_cogs,
-                "gross_profit": base_gp,
-                "gross_margin_pct": round(base_margin_pct, 2),
-                "avg_unit_price": round(avg_price, 2),
-                "avg_unit_cost": round(avg_cost, 2),
-            }
-
-            assumptions = ElasticityAssumptions(
-                price_elasticity=-0.80,
-                marketing_elasticity=0.25,
-                variable_cost_ratio=0.65,
-                fixed_cost_ratio=0.35,
-                source="Calibrated from historical transactions (DuckDB Columnar)",
-                methodology_note="Volume response calibrated via Delta Q = Q0 * epsilon * (Delta P / P0). Variable COGS scales with simulated volume; fixed operating costs remain invariant.",
+        if not sales_col:
+            raise DatasetUnsuitableError(
+                "What-If Analysis needs a sales / revenue column, and this dataset doesn't have one.",
+                capability="what_if",
+            )
+        if not cost_col and not profit_col:
+            raise DatasetUnsuitableError(
+                "What-If Analysis needs a cost or profit column to work out margins, and this dataset doesn't have one.",
+                capability="what_if",
             )
 
-            return version, baseline_facts, assumptions
+        con = duckdb.connect()
+        try:
+            p_str = str(parquet_path).replace("\\", "/").replace("'", "''")
+            con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{p_str}')")
+
+            rev_expr = f"SUM(TRY_CAST({_q(sales_col)} AS DOUBLE))"
+            qty_expr = f"SUM(TRY_CAST({_q(quantity_col)} AS DOUBLE))" if quantity_col else "COUNT(*)"
+            if cost_col:
+                cost_expr = f"SUM(TRY_CAST({_q(cost_col)} AS DOUBLE))"
+            else:
+                cost_expr = f"{rev_expr} - SUM(TRY_CAST({_q(profit_col)} AS DOUBLE))"
+
+            row = con.execute(f"SELECT {rev_expr}, {qty_expr}, {cost_expr} FROM t").fetchone()
+            base_rev = float(row[0]) if row and row[0] is not None else 0.0
+            base_qty = float(row[1]) if row and row[1] is not None else 0.0
+            base_cogs = float(row[2]) if row and row[2] is not None else 0.0
+
+            if base_rev <= 0 or base_qty <= 0:
+                raise DatasetUnsuitableError(
+                    "What-If Analysis needs positive sales and volume totals, but this dataset's totals are zero or negative.",
+                    capability="what_if",
+                )
+
+            # Price elasticity cannot be measured reliably from transaction totals alone
+            # (dividing revenue by quantity creates a false price-volume link), so it stays
+            # an explicit, adjustable assumption instead of a number presented as "calibrated".
+            elasticity = DEFAULT_PRICE_ELASTICITY
+            elasticity_source = "default assumption (-0.80), adjust it to match your market"
         finally:
             con.close()
+
+        base_gp = base_rev - base_cogs
+        baseline_facts = {
+            "revenue": base_rev,
+            "volume_units": int(round(base_qty)),
+            "volume_is_orders": not bool(quantity_col),
+            "cogs": base_cogs,
+            "gross_profit": base_gp,
+            "gross_margin_pct": round(base_gp / base_rev * 100.0, 2),
+            "avg_unit_price": round(base_rev / base_qty, 2),
+            "avg_unit_cost": round(base_cogs / base_qty, 2),
+        }
+
+        cost_basis = f"cost from '{cost_col}'" if cost_col else f"cost = revenue - '{profit_col}'"
+        volume_basis = f"volume from '{quantity_col}'" if quantity_col else "volume = number of transactions (no quantity column)"
+        assumptions = ElasticityAssumptions(
+            price_elasticity=elasticity,
+            marketing_elasticity=DEFAULT_MARKETING_ELASTICITY,
+            variable_cost_ratio=DEFAULT_VARIABLE_COST_RATIO,
+            fixed_cost_ratio=round(1 - DEFAULT_VARIABLE_COST_RATIO, 2),
+            source=(
+                f"Baseline from your data: revenue from '{sales_col}', {cost_basis}, {volume_basis}. "
+                f"Price elasticity: {elasticity_source}. Marketing elasticity and the variable/fixed cost split "
+                f"are default assumptions you can change."
+            ),
+            methodology_note=METHODOLOGY_NOTE,
+        )
+        return version, baseline_facts, assumptions
 
     def simulate(
         self,
@@ -284,7 +200,7 @@ class ScenarioEngine:
             revenue=base["revenue"],
             revenue_formatted=_format_currency_inr(base["revenue"]),
             volume_units=base["volume_units"],
-            volume_formatted=_format_units(base["volume_units"]),
+            volume_formatted=_format_units(base["volume_units"], "orders" if base.get("volume_is_orders") else "units"),
             cogs=base["cogs"],
             cogs_formatted=_format_currency_inr(base["cogs"]),
             gross_profit=base["gross_profit"],
@@ -329,7 +245,7 @@ class ScenarioEngine:
             revenue=round(r1, 2),
             revenue_formatted=_format_currency_inr(r1),
             volume_units=q1,
-            volume_formatted=_format_units(q1),
+            volume_formatted=_format_units(q1, "orders" if base.get("volume_is_orders") else "units"),
             cogs=round(k1, 2),
             cogs_formatted=_format_currency_inr(k1),
             gross_profit=round(gp1, 2),
@@ -356,7 +272,7 @@ class ScenarioEngine:
             "profit_delta_formatted": _format_currency_inr(gp_delta_abs),
             "profit_delta_pct": round(gp_delta_pct, 2),
             "volume_delta_abs": vol_delta_abs,
-            "volume_delta_formatted": _format_units(vol_delta_abs),
+            "volume_delta_formatted": _format_units(vol_delta_abs, "orders" if base.get("volume_is_orders") else "units"),
             "volume_delta_pct": round(vol_delta_pct, 2),
             "margin_delta_pts": round(margin_delta_pts, 2),
         }
@@ -689,19 +605,7 @@ CALCULATED FACTS:
             .first()
         )
         if not version:
-            version = db.query(DatasetVersion).first()
-        if not version:
-            version = DatasetVersion(
-                id=f"{dataset_id}-v1",
-                dataset_id=dataset_id,
-                version_number=1,
-                row_count=10000,
-                col_count=10,
-                content_hash="scenario-version-hash",
-            )
-            db.add(version)
-            db.commit()
-            db.refresh(version)
+            raise NotFoundError(f"Dataset '{dataset_id}' has no active version to save a scenario against.")
 
         scenario_row = Scenario(
             version_id=version.id,
@@ -788,7 +692,7 @@ CALCULATED FACTS:
             revenue=base["revenue"],
             revenue_formatted=_format_currency_inr(base["revenue"]),
             volume_units=base["volume_units"],
-            volume_formatted=_format_units(base["volume_units"]),
+            volume_formatted=_format_units(base["volume_units"], "orders" if base.get("volume_is_orders") else "units"),
             cogs=base["cogs"],
             cogs_formatted=_format_currency_inr(base["cogs"]),
             gross_profit=base["gross_profit"],

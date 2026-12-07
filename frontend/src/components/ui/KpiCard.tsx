@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { AnimatedValue } from "@/components/ui/AnimatedValue";
 import { StatusBadge, StatusType } from "@/components/ui/StatusBadge";
 import { AlertCircle, CheckCircle, ShieldCheck, Sparkles } from "lucide-react";
 
@@ -115,8 +116,8 @@ export const KpiCard: React.FC<KpiCardProps> = ({
       </div>
 
       <div className="mt-3">
-        <span className="font-display text-2xl lg:text-3xl font-bold tracking-tight text-text-main tabular-nums">
-          {displayValue}
+        <span className="kpi-value font-display text-3xl lg:text-[2.1rem] font-semibold text-text-main tabular-nums">
+          <AnimatedValue value={displayValue} />
         </span>
       </div>
 

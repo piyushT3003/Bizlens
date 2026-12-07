@@ -22,6 +22,7 @@ from app.schemas.scenarios import (
     ScenarioCompareResponse,
     ScenarioExplainRequest,
 )
+from app.services.dataset_suitability import require as require_suitability
 
 router = APIRouter(prefix="/scenarios", tags=["Scenarios"])
 
@@ -33,6 +34,7 @@ def simulate_scenario(
     current_user: User = Depends(get_current_user),
 ):
     """Simulates multi-driver scenario outcome with deterministic elasticity cascade and waterfall breakdown."""
+    require_suitability(db, req.dataset_id, "what_if")
     return scenario_engine.simulate(
         db=db,
         request_dataset_id=req.dataset_id,
@@ -48,6 +50,7 @@ def get_assumptions(
     current_user: User = Depends(get_current_user),
 ):
     """Returns transparent baseline elasticity assumptions for the dataset."""
+    require_suitability(db, dataset_id, "what_if")
     _, _, assumptions = scenario_engine.get_baseline_facts(db, dataset_id)
     return assumptions
 
@@ -59,6 +62,7 @@ def save_scenario(
     current_user: User = Depends(get_current_user),
 ):
     """Saves a named scenario run to the database."""
+    require_suitability(db, req.dataset_id, "what_if")
     return scenario_engine.save_scenario(
         db=db,
         dataset_id=req.dataset_id,
@@ -85,6 +89,7 @@ def compare_scenarios(
     current_user: User = Depends(get_current_user),
 ):
     """Retrieves baseline alongside saved scenarios for side-by-side comparison."""
+    require_suitability(db, dataset_id, "what_if")
     return scenario_engine.compare_scenarios(db, dataset_id)
 
 
@@ -95,6 +100,7 @@ def explain_scenario(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Generates a guarded executive trade-off narrative for a simulated scenario."""
+    require_suitability(db, req.dataset_id, "what_if")
     _, base, _ = scenario_engine.get_baseline_facts(db, req.dataset_id)
     facts = {
         "dataset_id": req.dataset_id,

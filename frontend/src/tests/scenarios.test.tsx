@@ -12,6 +12,7 @@ vi.mock("@/lib/api", async () => {
     api: {
       ...actual.api,
       simulateScenario: vi.fn(),
+      getScenarioAssumptions: vi.fn(),
       listScenarios: vi.fn(),
       compareScenarios: vi.fn(),
       saveScenario: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock("@/hooks/useDataset", async (importOriginal) => {
           name: "Sample Retail Q3",
           active_version_id: "v-1",
         },
-        activePreset: actual.PRESET_DATASETS[0],
+        activePreset: { ...actual.EMPTY_SNAPSHOT, id: "test-ds-1", name: "Sample Retail Q3" },
         datasets: [
           { id: "test-ds-1", name: "Sample Retail Q3" },
         ],
@@ -172,6 +173,7 @@ describe("What-If Scenario Simulation Workspace (Phase 11)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(apiModule.api.simulateScenario).mockResolvedValue(mockSimulationResponse);
+    vi.mocked(apiModule.api.getScenarioAssumptions).mockResolvedValue(mockSimulationResponse.assumptions);
     vi.mocked(apiModule.api.listScenarios).mockResolvedValue(mockSavedScenarios);
     vi.mocked(apiModule.api.compareScenarios).mockResolvedValue({
       dataset_id: "test-ds-1",
@@ -187,7 +189,7 @@ describe("What-If Scenario Simulation Workspace (Phase 11)", () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText(/Scenario Simulation Workbench/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Scenario Simulation Workbench/i)).toBeInTheDocument();
     expect(screen.getByText(/PANEL 8: SCENARIO SIMULATOR/i)).toBeInTheDocument();
     expect(screen.getByText(/RULES.md Certified \(Deterministic Elasticity\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Declared Assumptions/i)).toBeInTheDocument();
@@ -217,12 +219,12 @@ describe("What-If Scenario Simulation Workspace (Phase 11)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Variance Waterfall/i)).toBeInTheDocument();
-      expect(screen.getByText(/Sensitivity Matrix/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Variance Waterfall/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Sensitivity Matrix/i).length).toBeGreaterThan(0);
     });
 
     // Switch to Sensitivity tab
-    const sensTab = screen.getByText(/Sensitivity Matrix/i);
+    const sensTab = screen.getAllByText(/Sensitivity Matrix/i)[0];
     fireEvent.click(sensTab);
 
     await waitFor(() => {

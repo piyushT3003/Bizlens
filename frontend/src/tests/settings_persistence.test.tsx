@@ -15,7 +15,7 @@ describe("Settings Store & Persistence Engine", () => {
     document.documentElement.style.removeProperty("--accent-intensity");
     vi.spyOn(apiModule.api, "updateSettings").mockImplementation(async (payload) => ({
       profile: {
-        display_name: payload.display_name || "Piyush Toddale",
+        display_name: payload.display_name || "Piyush Tandale",
         email: "piyush@bizlens.ai",
         role: "Lead Analytics Architect",
         status: "active",
@@ -66,7 +66,7 @@ describe("Settings Store & Persistence Engine", () => {
 
   it("initializes with default settings and reflects in DOM", () => {
     const store = useSettingsStore.getState();
-    expect(store.settings.profile.display_name).toBe("Piyush Toddale");
+    expect(store.settings.profile.display_name).toBe("Piyush Tandale");
     expect(store.settings.preferences.currency).toBe("INR");
     expect(store.settings.preferences.motion_level).toBe("full");
     expect(store.settings.preferences.density).toBe("comfortable");
@@ -89,7 +89,7 @@ describe("Settings Store & Persistence Engine", () => {
     const store = useSettingsStore.getState();
 
     await store.saveSettings({
-      display_name: "Piyush Toddale (Updated)",
+      display_name: "Piyush Tandale (Updated)",
       motion_level: "reduced",
       density: "compact",
       accent_intensity: 1.25,
@@ -98,14 +98,14 @@ describe("Settings Store & Persistence Engine", () => {
     });
 
     const updated = useSettingsStore.getState().settings;
-    expect(updated.profile.display_name).toBe("Piyush Toddale (Updated)");
+    expect(updated.profile.display_name).toBe("Piyush Tandale (Updated)");
     expect(updated.preferences.motion_level).toBe("reduced");
     expect(updated.preferences.density).toBe("compact");
     expect(updated.preferences.accent_intensity).toBe(1.25);
     expect(updated.preferences.currency).toBe("USD");
 
     // Check localStorage
-    expect(localStorage.getItem("bizlens_display_name")).toBe("Piyush Toddale (Updated)");
+    expect(localStorage.getItem("bizlens_display_name")).toBe("Piyush Tandale (Updated)");
     expect(localStorage.getItem("bizlens_motion_level")).toBe("reduced");
     expect(localStorage.getItem("bizlens_density")).toBe("compact");
     expect(localStorage.getItem("bizlens_accent_intensity")).toBe("1.25");
@@ -138,7 +138,7 @@ describe("Settings Store & Persistence Engine", () => {
 
   it("computes facet completion accurately based on active state", () => {
     const profile = {
-      display_name: "Piyush Toddale",
+      display_name: "Piyush Tandale",
       email: "piyush@bizlens.ai",
       role: "Lead Architect",
       status: "active",

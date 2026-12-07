@@ -119,8 +119,16 @@ export const AskPage: React.FC = () => {
   const textareaRef = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = () => {
-    if (messagesEndRef.current && typeof messagesEndRef.current.scrollIntoView === "function") {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    // Scroll only the chat's own scroll area. scrollIntoView also scrolled the page,
+    // which pushed the top bar out of view.
+    let el = messagesEndRef.current?.parentElement || null;
+    while (el && el !== document.body) {
+      const overflowY = getComputedStyle(el).overflowY;
+      if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) {
+        if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+        return;
+      }
+      el = el.parentElement;
     }
   };
 
@@ -360,7 +368,16 @@ export const AskPage: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: Failed to connect to chat stream.`);
+        let errBody: any = null;
+        try {
+          errBody = await response.json();
+        } catch {
+          /* not JSON */
+        }
+        const e: any = new Error(errBody?.error?.message || `HTTP ${response.status}: Failed to connect to chat stream.`);
+        e.code = errBody?.error?.code;
+        e.details = errBody?.error?.details;
+        throw e;
       }
 
       const reader = response.body?.getReader();
@@ -450,8 +467,11 @@ export const AskPage: React.FC = () => {
           role: "assistant",
           blocks: [
             {
-              tag: "NOTICE",
-              content: `Generation encountered an issue: ${err.message}. BizLens local analytics engine remains active.`,
+              tag: err?.code === "DATASET_UNSUITABLE" ? "DATASET UNSUITABLE" : "NOTICE",
+              content:
+                err?.code === "DATASET_UNSUITABLE"
+                  ? `Snap! Try another dataset. ${(err?.details?.reasons || [err.message]).join(" ")}`
+                  : `Generation encountered an issue: ${err.message}`,
               fact_ids: [],
             },
           ],
@@ -645,7 +665,7 @@ export const AskPage: React.FC = () => {
               </div>
               <span className="text-[11px] text-text-muted block truncate max-w-[240px] sm:max-w-none">
                 {contextMode === "current_dataset"
-                  ? `Active Dataset: ${activeDataset?.name || "Sample Retail Q3"}`
+                  ? `Active Dataset: ${activeDataset?.name || "none selected"}`
                   : contextMode === "general"
                   ? "General Business Intelligence & Coding Mode"
                   : `Smart Auto-Detect · ${activeDataset?.name || "Ready"}`}

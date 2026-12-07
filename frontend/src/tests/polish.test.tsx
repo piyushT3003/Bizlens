@@ -6,7 +6,7 @@ import { ProductPage } from "@/pages/public/ProductPage";
 import { FloatingAssistant } from "@/components/ui/FloatingAssistant";
 
 describe("Phase 13: Premium Polish & Effects Matrix Verification", () => {
-  it("renders Landing Page (Panel 2 composition) with hero copy, CTAs, and 3 orbiting chips", () => {
+  it("renders Landing Page hero with headline, CTAs and the 3D pipeline stack", () => {
     render(
       <BrowserRouter>
         <HomePage />
@@ -14,23 +14,20 @@ describe("Phase 13: Premium Polish & Effects Matrix Verification", () => {
     );
 
     // Hero headline and subline
-    expect(screen.getByText(/Turn Your Data Into/i)).toBeInTheDocument();
-    expect(screen.getByText("Decisions.")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Analyze\. Understand\. Decide\./i)
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Analytics calculates\.\s*AI explains\./i);
+    expect(screen.getByText(/computes every\s+figure with DuckDB/i)).toBeInTheDocument();
 
     // Primary & Secondary CTAs
     expect(screen.getByRole("button", { name: /get started free/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /explore live demo/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /try the live demo/i })).toBeInTheDocument();
 
-    // 3 Orbiting Sample Data Chips (Panel 2)
-    expect(screen.getByText("₹12.48 L Net Sales")).toBeInTheDocument();
-    expect(screen.getByText("+31.4% Gross Margin")).toBeInTheDocument();
-    expect(screen.getByText("100% Fact Grounded")).toBeInTheDocument();
+    // The three layers of the pipeline stack
+    expect(screen.getByText(/Your file, as uploaded/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Computed in DuckDB/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Explained by AI/i)).toBeInTheDocument();
 
     // Interoperability strip
-    expect(screen.getByText(/interoperable with/i)).toBeInTheDocument();
+    expect(screen.getByText(/reads and runs on/i)).toBeInTheDocument();
     expect(screen.getByText(/csv & tsv/i)).toBeInTheDocument();
     expect(screen.getByText(/microsoft excel/i)).toBeInTheDocument();
   });

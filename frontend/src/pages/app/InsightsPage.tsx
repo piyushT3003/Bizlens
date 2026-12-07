@@ -47,7 +47,7 @@ import {
   FindingExplainResult,
 } from "@/lib/api";
 
-import { useDatasetStore, PRESET_DATASETS } from "@/hooks/useDataset";
+import { useDatasetStore } from "@/hooks/useDataset";
 import { useSettingsStore, formatCurrencyAmount } from "@/hooks/useSettings";
 
 export const InsightsPage: React.FC = () => {
@@ -141,10 +141,6 @@ export const InsightsPage: React.FC = () => {
     if (dsId === selectedDatasetId) return;
     setSummary(null);
     setSelectedDatasetId(dsId);
-    const matched = PRESET_DATASETS.find((p) => p.id === dsId);
-    if (matched && setActivePreset) {
-      setActivePreset(matched);
-    }
     if (selectDataset) {
       await selectDataset(dsId);
     }

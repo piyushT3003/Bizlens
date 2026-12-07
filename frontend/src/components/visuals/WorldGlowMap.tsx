@@ -501,501 +501,6 @@ function makeRealHub(raw: Omit<RealHub, "unit">): RealHub {
 }
 
 // Preset Handcrafted Topologies with Rich Grounded Lineage Metrics
-const PRESET_GEOGRAPHIES: Record<string, DatasetGeography> = {
-  "ds-retail-q3": {
-    hubs: [
-      makeRealHub({
-        id: "mum",
-        name: "Mumbai Port Gateway",
-        lat: 19.07,
-        lon: 72.87,
-        label: "National Port Terminal",
-        volumeFormatted: "₹32.40 L",
-        rawRevenue: 3240000,
-        ordersCount: 3580,
-        sharePct: 28.7,
-        marginPct: 23.4,
-        latency: "6ms",
-        status: "Primary Gateway - Peak Volume",
-        type: "hub",
-        connectedTo: ["Bengaluru Logistics HQ", "Frankfurt Hub", "Singapore Gateway", "Dubai Logistics City"],
-      }),
-      makeRealHub({
-        id: "blr",
-        name: "Bengaluru Logistics HQ",
-        lat: 12.97,
-        lon: 77.59,
-        label: "National Operations HQ",
-        volumeFormatted: "₹28.90 L",
-        rawRevenue: 2890000,
-        ordersCount: 3190,
-        sharePct: 25.6,
-        marginPct: 24.1,
-        latency: "4ms",
-        status: "HQ Operations Synced",
-        type: "hub",
-        connectedTo: ["Mumbai Port Gateway", "Singapore Gateway"],
-      }),
-      makeRealHub({
-        id: "nyc",
-        name: "New York Metro",
-        lat: 40.71,
-        lon: -74.00,
-        label: "US East Fulfillment",
-        volumeFormatted: "₹18.20 L",
-        rawRevenue: 1820000,
-        ordersCount: 2010,
-        sharePct: 16.1,
-        marginPct: 21.0,
-        latency: "18ms",
-        status: "East Coast Hub - Active",
-        type: "hub",
-        connectedTo: ["San Francisco", "London Core", "São Paulo Node"],
-      }),
-      makeRealHub({
-        id: "lon",
-        name: "London Core",
-        lat: 51.50,
-        lon: -0.12,
-        label: "UK Distribution Terminal",
-        volumeFormatted: "₹14.10 L",
-        rawRevenue: 1410000,
-        ordersCount: 1560,
-        sharePct: 12.5,
-        marginPct: 20.8,
-        latency: "14ms",
-        status: "EMEA Prime Transit",
-        type: "hub",
-        connectedTo: ["New York Metro", "Frankfurt Hub"],
-      }),
-      makeRealHub({
-        id: "fra",
-        name: "Frankfurt Hub",
-        lat: 50.11,
-        lon: 8.68,
-        label: "EU Cross-Dock Center",
-        volumeFormatted: "₹10.50 L",
-        rawRevenue: 1050000,
-        ordersCount: 1160,
-        sharePct: 9.3,
-        marginPct: 19.5,
-        latency: "12ms",
-        status: "Central Europe Optimal",
-        type: "hub",
-        connectedTo: ["London Core", "Mumbai Port Gateway", "Dubai Logistics City"],
-      }),
-      makeRealHub({
-        id: "sfo",
-        name: "San Francisco",
-        lat: 37.77,
-        lon: -122.41,
-        label: "Pacific Rim Node",
-        volumeFormatted: "₹8.40 L",
-        rawRevenue: 840000,
-        ordersCount: 930,
-        sharePct: 7.4,
-        marginPct: 22.0,
-        latency: "22ms",
-        status: "West Coast Active",
-        type: "hub",
-        connectedTo: ["New York Metro", "Tokyo East"],
-      }),
-      makeRealHub({
-        id: "dxb",
-        name: "Dubai Logistics City",
-        lat: 25.20,
-        lon: 55.27,
-        label: "Gulf Distribution Zone",
-        volumeFormatted: "₹7.60 L",
-        rawRevenue: 760000,
-        ordersCount: 840,
-        sharePct: 6.7,
-        marginPct: 22.5,
-        latency: "15ms",
-        status: "Middle East Cleared",
-        type: "hub",
-        connectedTo: ["Frankfurt Hub", "Mumbai Port Gateway"],
-      }),
-      makeRealHub({
-        id: "sin",
-        name: "Singapore Gateway",
-        lat: 1.35,
-        lon: 103.81,
-        label: "Southeast Asia Hub",
-        volumeFormatted: "₹6.40 L",
-        rawRevenue: 640000,
-        ordersCount: 710,
-        sharePct: 5.7,
-        marginPct: 21.8,
-        latency: "10ms",
-        status: "APAC Cross-Dock Optimal",
-        type: "hub",
-        connectedTo: ["Bengaluru Logistics HQ", "Tokyo East", "Sydney Hub"],
-      }),
-      makeRealHub({
-        id: "tok",
-        name: "Tokyo East",
-        lat: 35.67,
-        lon: 139.65,
-        label: "East Asia Gateway",
-        volumeFormatted: "₹5.70 L",
-        rawRevenue: 570000,
-        ordersCount: 630,
-        sharePct: 5.0,
-        marginPct: 20.2,
-        latency: "28ms",
-        status: "Japan Fulfillment Active",
-        type: "hub",
-        connectedTo: ["San Francisco", "Singapore Gateway"],
-      }),
-      makeRealHub({
-        id: "syd",
-        name: "Sydney Hub",
-        lat: -33.86,
-        lon: 151.20,
-        label: "Oceania Terminal",
-        volumeFormatted: "₹4.20 L",
-        rawRevenue: 420000,
-        ordersCount: 460,
-        sharePct: 3.7,
-        marginPct: 19.8,
-        latency: "34ms",
-        status: "ANZ Regional Operational",
-        type: "hub",
-        connectedTo: ["Singapore Gateway"],
-      }),
-      makeRealHub({
-        id: "sao",
-        name: "São Paulo Node",
-        lat: -23.55,
-        lon: -46.63,
-        label: "South America Node",
-        volumeFormatted: "₹3.80 L",
-        rawRevenue: 380000,
-        ordersCount: 420,
-        sharePct: 3.4,
-        marginPct: 18.5,
-        latency: "42ms",
-        status: "LATAM Distribution Transit",
-        type: "hub",
-        connectedTo: ["New York Metro"],
-      }),
-    ],
-    connections: [
-      [0, 1], [0, 4], [0, 6], [0, 7], [1, 7], [2, 3], [2, 5], [2, 10], [3, 4], [4, 6], [7, 8], [7, 9], [5, 8],
-    ],
-    feedTemplates: [
-      { node: "Mumbai Gateway", event: "Consolidated Q3 order dispatch cleared (1,240 parcels)", status: "success" },
-      { node: "Frankfurt Hub", event: "Cross-border fulfillment optimized &bull; 99.4% SLA", status: "success" },
-      { node: "New York Metro", event: "Peak retail inventory transfer completed (+14.2% MoM)", status: "info" },
-      { node: "Singapore Gateway", event: "Maritime cargo clearance synced with APAC customs", status: "success" },
-      { node: "Bengaluru HQ", event: "Inventory buffer threshold verified across 85 micro-clusters", status: "info" },
-      { node: "London Core", event: "Courier route dynamically re-optimized for weather clearance", status: "warning" },
-    ],
-  },
-  "ds-tech-hardware": {
-    hubs: [
-      makeRealHub({
-        id: "sv",
-        name: "Silicon Valley DGX",
-        lat: 37.38,
-        lon: -122.08,
-        label: "AI Model Training Primary",
-        volumeFormatted: "128 ExaFlops",
-        rawRevenue: 97200000,
-        ordersCount: 480,
-        sharePct: 34.2,
-        marginPct: 38.5,
-        latency: "3.2ms",
-        status: "DGX SuperPOD Core - Peak Compute",
-        type: "datacenter",
-        connectedTo: ["Ashburn VA Core", "Hsinchu Fab Core"],
-      }),
-      makeRealHub({
-        id: "hsin",
-        name: "Hsinchu Fab Core",
-        lat: 24.81,
-        lon: 120.96,
-        label: "Semiconductor Foundry",
-        volumeFormatted: "98.4% Yield",
-        rawRevenue: 64000000,
-        ordersCount: 340,
-        sharePct: 22.5,
-        marginPct: 42.0,
-        latency: "18.4ms",
-        status: "Substrate & Wafer Fab - Critical Path",
-        type: "datacenter",
-        connectedTo: ["Tokyo Cluster", "Silicon Valley DGX", "Singapore Edge"],
-      }),
-      makeRealHub({
-        id: "blr_tech",
-        name: "Bengaluru AI Lab",
-        lat: 12.97,
-        lon: 77.59,
-        label: "Inference Acceleration Lab",
-        volumeFormatted: "4.2k H100s",
-        rawRevenue: 51400000,
-        ordersCount: 260,
-        sharePct: 18.1,
-        marginPct: 36.2,
-        latency: "12.1ms",
-        status: "GPU Acceleration Cluster Optimal",
-        type: "datacenter",
-        connectedTo: ["Singapore Edge", "Frankfurt Equinix"],
-      }),
-      makeRealHub({
-        id: "ash",
-        name: "Ashburn VA Core",
-        lat: 39.04,
-        lon: -77.48,
-        label: "East Coast Peering Interconnect",
-        volumeFormatted: "840 Gbps",
-        rawRevenue: 35200000,
-        ordersCount: 190,
-        sharePct: 12.4,
-        marginPct: 31.0,
-        latency: "4.2ms",
-        status: "Tier-4 Fiber Core Optimal",
-        type: "datacenter",
-        connectedTo: ["Silicon Valley DGX", "Dublin DC-1"],
-      }),
-      makeRealHub({
-        id: "fra_dc",
-        name: "Frankfurt Equinix",
-        lat: 50.11,
-        lon: 8.68,
-        label: "Continental Europe Exchange",
-        volumeFormatted: "780 Gbps",
-        rawRevenue: 24100000,
-        ordersCount: 140,
-        sharePct: 8.5,
-        marginPct: 29.5,
-        latency: "8.6ms",
-        status: "100G Interconnect Optimal",
-        type: "datacenter",
-        connectedTo: ["Dublin DC-1", "Bengaluru AI Lab"],
-      }),
-      makeRealHub({
-        id: "tok_dc",
-        name: "Tokyo Cluster",
-        lat: 35.67,
-        lon: 139.65,
-        label: "APAC Compute Node",
-        volumeFormatted: "360 Gbps",
-        rawRevenue: 17600000,
-        ordersCount: 110,
-        sharePct: 6.2,
-        marginPct: 33.0,
-        latency: "14.8ms",
-        status: "Supercluster 5.1k Optimal",
-        type: "datacenter",
-        connectedTo: ["Hsinchu Fab Core", "Silicon Valley DGX"],
-      }),
-      makeRealHub({
-        id: "sin_dc",
-        name: "Singapore Edge",
-        lat: 1.35,
-        lon: 103.81,
-        label: "Pacific Trans-Oceanic Landing",
-        volumeFormatted: "1.2 Tbps",
-        rawRevenue: 15300000,
-        ordersCount: 95,
-        sharePct: 5.4,
-        marginPct: 32.5,
-        latency: "9.2ms",
-        status: "Subsea Landing Gateway Optimal",
-        type: "datacenter",
-        connectedTo: ["Hsinchu Fab Core", "Bengaluru AI Lab"],
-      }),
-      makeRealHub({
-        id: "dub",
-        name: "Dublin DC-1",
-        lat: 53.34,
-        lon: -6.26,
-        label: "EU Hyperscale Node",
-        volumeFormatted: "512 Gbps",
-        rawRevenue: 13600000,
-        ordersCount: 80,
-        sharePct: 4.8,
-        marginPct: 30.2,
-        latency: "11.0ms",
-        status: "Hyperscale Compute Node",
-        type: "datacenter",
-        connectedTo: ["Ashburn VA Core", "Frankfurt Equinix"],
-      }),
-    ],
-    connections: [
-      [0, 3], [0, 1], [1, 5], [1, 6], [2, 6], [2, 4], [3, 7], [4, 7], [0, 5],
-    ],
-    feedTemplates: [
-      { node: "Hsinchu Fab Core", event: "Wafer lot #9420 validated under transmission electron telemetry", status: "success" },
-      { node: "Silicon Valley DGX", event: "Model weights synced across 1,024 tensor pipelines", status: "info" },
-      { node: "Bengaluru AI Lab", event: "Cluster load balanced across 4,200 GPU accelerators", status: "success" },
-      { node: "Ashburn VA", event: "Direct fiber peering latency measured at 4.2ms", status: "info" },
-      { node: "Singapore Subsea", event: "Submarine cable repeaters operating at 100% nominal SNR", status: "success" },
-      { node: "Frankfurt Equinix", event: "Thermal cooling throttling mitigated in Hall C", status: "warning" },
-    ],
-  },
-  "ds-saas-cloud": {
-    hubs: [
-      makeRealHub({
-        id: "gcp_in",
-        name: "GCP asia-south1 (Mumbai)",
-        lat: 19.07,
-        lon: 72.87,
-        label: "South Asia Primary Multi-Tenant",
-        volumeFormatted: "9,410 Seats",
-        rawRevenue: 50200000,
-        ordersCount: 1420,
-        sharePct: 27.0,
-        marginPct: 78.4,
-        latency: "6ms",
-        status: "India HQ Primary Tenant Operational",
-        type: "datacenter",
-        connectedTo: ["AWS us-east-1 (N. Virginia)", "GCP asia-se1 (Singapore)"],
-      }),
-      makeRealHub({
-        id: "use1",
-        name: "AWS us-east-1 (N. Virginia)",
-        lat: 38.03,
-        lon: -78.47,
-        label: "US East Core Cluster",
-        volumeFormatted: "8,240 Seats",
-        rawRevenue: 44100000,
-        ordersCount: 1280,
-        sharePct: 23.7,
-        marginPct: 76.5,
-        latency: "14ms",
-        status: "Global Auth Cell Operational",
-        type: "datacenter",
-        connectedTo: ["GCP us-central1 (Iowa)", "AWS eu-west-1 (Ireland)", "AWS sa-east-1 (São Paulo)"],
-      }),
-      makeRealHub({
-        id: "usc1",
-        name: "GCP us-central1 (Iowa)",
-        lat: 41.87,
-        lon: -93.09,
-        label: "Central Analytics Engine",
-        volumeFormatted: "4,520 Seats",
-        rawRevenue: 24200000,
-        ordersCount: 710,
-        sharePct: 13.0,
-        marginPct: 79.1,
-        latency: "18ms",
-        status: "Realtime Telemetry Operational",
-        type: "datacenter",
-        connectedTo: ["AWS us-east-1 (N. Virginia)", "GCP asia-south1 (Mumbai)"],
-      }),
-      makeRealHub({
-        id: "euw1",
-        name: "AWS eu-west-1 (Ireland)",
-        lat: 53.34,
-        lon: -6.26,
-        label: "EMEA Security Partition",
-        volumeFormatted: "3,810 Seats",
-        rawRevenue: 20400000,
-        ordersCount: 590,
-        sharePct: 11.0,
-        marginPct: 77.2,
-        latency: "16ms",
-        status: "GDPR Isolation Cell Validated",
-        type: "datacenter",
-        connectedTo: ["AWS us-east-1 (N. Virginia)", "Azure Central (Frankfurt)"],
-      }),
-      makeRealHub({
-        id: "apne1",
-        name: "AWS ap-ne-1 (Tokyo)",
-        lat: 35.67,
-        lon: 139.65,
-        label: "East Asia Enterprise Tenant",
-        volumeFormatted: "3,620 Seats",
-        rawRevenue: 19300000,
-        ordersCount: 560,
-        sharePct: 10.4,
-        marginPct: 75.8,
-        latency: "24ms",
-        status: "Japan Enterprise Cell Operational",
-        type: "datacenter",
-        connectedTo: ["GCP asia-se1 (Singapore)", "AWS us-east-1 (N. Virginia)"],
-      }),
-      makeRealHub({
-        id: "azc",
-        name: "Azure Central (Frankfurt)",
-        lat: 50.11,
-        lon: 8.68,
-        label: "Continental Europe Tenant",
-        volumeFormatted: "2,980 Seats",
-        rawRevenue: 16000000,
-        ordersCount: 460,
-        sharePct: 8.6,
-        marginPct: 74.9,
-        latency: "15ms",
-        status: "Enterprise Tenant Core Operational",
-        type: "datacenter",
-        connectedTo: ["AWS eu-west-1 (Ireland)", "GCP asia-south1 (Mumbai)"],
-      }),
-      makeRealHub({
-        id: "gcp_se",
-        name: "GCP asia-se1 (Singapore)",
-        lat: 1.35,
-        lon: 103.81,
-        label: "Southeast Asia Core",
-        volumeFormatted: "2,150 Seats",
-        rawRevenue: 11500000,
-        ordersCount: 330,
-        sharePct: 6.2,
-        marginPct: 76.0,
-        latency: "12ms",
-        status: "APAC Regional Edge Operational",
-        type: "datacenter",
-        connectedTo: ["GCP asia-south1 (Mumbai)", "AWS ap-ne-1 (Tokyo)", "AWS ap-se-2 (Sydney)"],
-      }),
-      makeRealHub({
-        id: "apse2",
-        name: "AWS ap-se-2 (Sydney)",
-        lat: -33.86,
-        lon: 151.20,
-        label: "ANZ Cloud Region",
-        volumeFormatted: "1,840 Seats",
-        rawRevenue: 9800000,
-        ordersCount: 290,
-        sharePct: 5.3,
-        marginPct: 73.5,
-        latency: "32ms",
-        status: "Oceania PoP Operational",
-        type: "datacenter",
-        connectedTo: ["GCP asia-se1 (Singapore)"],
-      }),
-      makeRealHub({
-        id: "sae1",
-        name: "AWS sa-east-1 (São Paulo)",
-        lat: -23.55,
-        lon: -46.63,
-        label: "South America Cell",
-        volumeFormatted: "1,240 Seats",
-        rawRevenue: 6700000,
-        ordersCount: 190,
-        sharePct: 3.6,
-        marginPct: 71.0,
-        latency: "38ms",
-        status: "LATAM Cloud PoP Operational",
-        type: "datacenter",
-        connectedTo: ["AWS us-east-1 (N. Virginia)"],
-      }),
-    ],
-    connections: [
-      [0, 1], [0, 6], [1, 2], [1, 3], [1, 8], [3, 5], [4, 6], [6, 7], [0, 5],
-    ],
-    feedTemplates: [
-      { node: "GCP asia-south1", event: "Multi-tenant sync verified across 9,410 enterprise seats", status: "success" },
-      { node: "AWS us-east-1", event: "Global auth token cache refreshed (14ms p99 latency)", status: "info" },
-      { node: "Azure Central", event: "Database replication lag reduced to 15ms", status: "success" },
-      { node: "AWS eu-west-1", event: "GDPR cross-border boundary checks validated (0 leaks)", status: "success" },
-      { node: "GCP us-central1", event: "Realtime streaming telemetry pipeline scaled 2.4x", status: "info" },
-      { node: "AWS sa-east-1", event: "Transit encryption handshake rotated successfully", status: "info" },
-    ],
-  },
-};
 
 function isIndianPlace(name: string): boolean {
   if (!name) return false;
@@ -1018,16 +523,8 @@ function buildCustomGeography(
   currency: string,
   grouping: string
 ): DatasetGeography {
-  const safeBreakdown: BreakdownItem[] =
-    Array.isArray(breakdown) && breakdown.length > 0
-      ? breakdown
-      : [
-          { dimension_value: "North America Cloud Gateway", metrics: { total_revenue: 4200000, total_orders: 1420 }, share_pct: 35.0, rank: 1 },
-          { dimension_value: "European Union Peering Hub", metrics: { total_revenue: 3100000, total_orders: 980 }, share_pct: 26.0, rank: 2 },
-          { dimension_value: "Asia-Pacific Distribution Core", metrics: { total_revenue: 2600000, total_orders: 820 }, share_pct: 22.0, rank: 3 },
-          { dimension_value: "India Technology Center", metrics: { total_revenue: 1400000, total_orders: 540 }, share_pct: 12.0, rank: 4 },
-          { dimension_value: "LATAM Transit Node", metrics: { total_revenue: 600000, total_orders: 240 }, share_pct: 5.0, rank: 5 },
-        ];
+  // Only the dataset's real segments become hubs; with no segments the map stays empty.
+  const safeBreakdown: BreakdownItem[] = Array.isArray(breakdown) ? breakdown : [];
 
   const isIndianDataset =
     currency === "INR" ||
@@ -1073,11 +570,11 @@ function buildCustomGeography(
     }
 
     const itemAny = item as any;
-    const rev = typeof item?.metrics?.total_revenue === "number" ? item.metrics.total_revenue : (typeof itemAny?.value === "number" ? itemAny.value : 125000);
-    const orders = typeof item?.metrics?.total_orders === "number" ? item.metrics.total_orders : Math.max(1, Math.round(rev / 950));
+    const rev = typeof item?.metrics?.total_revenue === "number" ? item.metrics.total_revenue : (typeof itemAny?.value === "number" ? itemAny.value : 0);
+    const orders = typeof item?.metrics?.total_orders === "number" ? item.metrics.total_orders : undefined;
     const formattedVol = formatCurrencyAmount(rev, currency, grouping);
-    const status = idx === 0 ? "Primary Hub - Peak Ingestion" : idx < 3 ? "High Volume Distribution" : "Active Ingestion Node";
-    const share = typeof item?.share_pct === "number" ? item.share_pct : Math.max(1, 100 / Math.max(1, safeBreakdown.length));
+    const status = `Rank #${idx + 1} of ${safeBreakdown.length} by revenue`;
+    const share = typeof item?.share_pct === "number" ? item.share_pct : undefined;
 
     return makeRealHub({
       id: `hub-custom-${idx + 1}`,
@@ -1088,9 +585,7 @@ function buildCustomGeography(
       volumeFormatted: formattedVol,
       rawRevenue: rev,
       ordersCount: orders,
-      sharePct: Number((share || 10).toFixed(1)),
-      marginPct: 21.5 + ((idx * 3) % 12),
-      latency: `${8 + idx * 4}ms`,
+      sharePct: share != null ? Number(share.toFixed(1)) : undefined,
       status,
       type: "hub",
       connectedTo: [],
@@ -1111,15 +606,13 @@ function buildCustomGeography(
     }
   }
 
+  // "Activity feed" = the dataset's top segments with their real totals.
   const feedTemplates = hubs.slice(0, 6).map((h, i) => ({
     node: h.name,
-    event:
-      i === 0
-        ? `Consolidated ${datasetName} ingestion stream routed via ${h.name} (${h.volumeFormatted})`
-        : i % 2 === 0
-        ? `Edge replication handshake verified &bull; 99.8% SLA`
-        : `Packet dispatch synchronized with regional cluster (${h.volumeFormatted})`,
-    status: (i === 0 ? "success" : i === 2 ? "info" : "success") as "success" | "warning" | "info",
+    event: `${h.name}: ${h.volumeFormatted} revenue${h.sharePct != null ? ` (${h.sharePct}% of ${datasetName})` : ""}${
+      h.ordersCount != null ? `, ${Number(h.ordersCount).toLocaleString()} orders` : ""
+    }`,
+    status: (i === 0 ? "success" : "info") as "success" | "warning" | "info",
   }));
 
   return { hubs, connections, feedTemplates };
@@ -1130,16 +623,16 @@ function buildCustomGeography(
 // ---------------------------------------------------------------------------
 
 export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
-  datasetId = "ds-retail-q3",
+  datasetId,
   points,
   className,
   showMascot = true,
-  nodesCount = 11106,
-  clustersCount = 130,
-  flowsCount = 1301,
-  throughputCount = "15ms",
-  ingestionStream = "₹12.48 L Ingestion",
-  activeClusters = 85,
+  nodesCount,
+  clustersCount,
+  flowsCount,
+  throughputCount,
+  ingestionStream,
+  activeClusters,
   onDrillDown,
   onExplain,
   onViewEvidence,
@@ -1157,21 +650,12 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
     settings?.preferences?.number_grouping ||
     (activeCurrency === "INR" ? "lakh_crore" : "international");
 
-  const effectiveDatasetId = datasetId || activeDataset?.id || activePreset?.id || "ds-retail-q3";
+  const effectiveDatasetId = datasetId || activeDataset?.id || activePreset?.id || "";
 
   // Dynamic Custom Geography for Uploaded Data
   const [customGeo, setCustomGeo] = useState<DatasetGeography | null>(null);
 
   useEffect(() => {
-    if (
-      effectiveDatasetId === "ds-retail-q3" ||
-      effectiveDatasetId === "ds-tech-hardware" ||
-      effectiveDatasetId === "ds-saas-cloud"
-    ) {
-      setCustomGeo(null);
-      return;
-    }
-
     let isCancelled = false;
     async function loadGeography() {
       try {
@@ -1255,17 +739,8 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
 
   // Active Resolved Topology (Strict Dataset Isolation: never bleed retail-q3 hubs into custom datasets)
   const activeGeo = useMemo<DatasetGeography>(() => {
-    if (customGeo && customGeo.hubs.length > 0) {
+    if (customGeo) {
       return customGeo;
-    }
-    if (effectiveDatasetId === "ds-tech-hardware") {
-      return PRESET_GEOGRAPHIES["ds-tech-hardware"];
-    }
-    if (effectiveDatasetId === "ds-saas-cloud") {
-      return PRESET_GEOGRAPHIES["ds-saas-cloud"];
-    }
-    if (effectiveDatasetId === "ds-retail-q3") {
-      return PRESET_GEOGRAPHIES["ds-retail-q3"];
     }
     return buildCustomGeography(
       activeDataset?.name || "Uploaded Dataset",
@@ -1276,12 +751,9 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
   }, [customGeo, effectiveDatasetId, activeDataset?.name, activeCurrency, activeGrouping]);
 
   // Active Metrics Calculation for Right Deck (Tailored strictly to active dataset)
-  const effectiveNodes = activeDataset?.row_count || activePreset?.row_count || nodesCount || 11106;
-  const effectiveRevFormatted =
-    metrics?.total_revenue?.formatted_value ||
-    activePreset?.revenue_formatted ||
-    formatCurrencyAmount(effectiveNodes * 1050, activeCurrency, activeGrouping);
-  const effectiveStream = `${effectiveRevFormatted} Ingestion`;
+  const effectiveNodes = activeDataset?.row_count ?? nodesCount ?? 0;
+  const effectiveRevFormatted = metrics?.total_revenue?.formatted_value || "--";
+  const effectiveStream = `${effectiveRevFormatted} total revenue`;
 
   // Filter checkboxes
   const [filters, setFilters] = useState({
@@ -1368,15 +840,11 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
     const baseItems =
       templates.length > 0
         ? templates
-        : [
-            { node: targetNodeName, event: "Telemetry connection verified &bull; 99.98% SLA", status: "success" as const },
-            { node: targetNodeName, event: "Encrypted direct peering handshake established", status: "info" as const },
-            { node: targetNodeName, event: "Multi-cluster packet replication synchronized", status: "success" as const },
-          ];
+        : [{ node: targetNodeName, event: "No region or category column in this dataset to map.", status: "info" as const }];
 
     return baseItems.slice(0, 5).map((t, idx) => ({
       id: `evt-${t.node}-${idx}`,
-      time: idx === 0 ? "Realtime" : `${idx * 14}s ago`,
+      time: `#${idx + 1}`,
       node: idx === 0 ? targetNodeName : t.node,
       event: t.event,
       status: t.status,
@@ -2937,7 +2405,7 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
                     <div className="p-2.5 rounded-xl bg-surface-subtle/80 border border-surface-border">
                       <span className="text-[9px] uppercase font-bold text-text-muted block">Direct Volume</span>
                       <span className="text-base font-extrabold text-brand-orange block mt-0.5">
-                        {selectedHub.volumeFormatted || "$0"}
+                        {selectedHub.volumeFormatted || "--"}
                       </span>
                       <span className="text-[9px] text-text-muted block mt-0.5">Grounded Parquet value</span>
                     </div>
@@ -2945,12 +2413,12 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
                     <div className="p-2.5 rounded-xl bg-surface-subtle/80 border border-surface-border">
                       <span className="text-[9px] uppercase font-bold text-text-muted block">Portfolio Share</span>
                       <span className="text-base font-extrabold text-[#FFF4EA] block mt-0.5">
-                        {selectedHub.sharePct != null ? `${selectedHub.sharePct}%` : "18.4%"}
+                        {selectedHub.sharePct != null ? `${selectedHub.sharePct}%` : "--"}
                       </span>
                       <div className="w-full bg-surface-border/80 h-1.5 rounded-full mt-1 overflow-hidden">
                         <div
                           className="bg-brand-orange h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, (selectedHub.sharePct || 18) * 2.5)}%` }}
+                          style={{ width: `${Math.min(100, selectedHub.sharePct || 0)}%` }}
                         />
                       </div>
                     </div>
@@ -2958,17 +2426,19 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
                     <div className="p-2.5 rounded-xl bg-surface-subtle/80 border border-surface-border">
                       <span className="text-[9px] uppercase font-bold text-text-muted block">Completed Orders</span>
                       <span className="text-sm font-extrabold text-text-main block mt-0.5">
-                        {selectedHub.ordersCount != null ? Number(selectedHub.ordersCount).toLocaleString() : "1,240"}
+                        {selectedHub.ordersCount != null ? Number(selectedHub.ordersCount).toLocaleString() : "--"}
                       </span>
                       <span className="text-[9px] text-text-muted block mt-0.5">Verified checkouts</span>
                     </div>
 
                     <div className="p-2.5 rounded-xl bg-surface-subtle/80 border border-surface-border">
-                      <span className="text-[9px] uppercase font-bold text-text-muted block">Network Latency</span>
+                      <span className="text-[9px] uppercase font-bold text-text-muted block">Avg Order Value</span>
                       <span className="text-sm font-extrabold text-status-positive block mt-0.5">
-                        {selectedHub.latency || "8ms"}
+                        {selectedHub.ordersCount && selectedHub.rawRevenue != null
+                          ? formatCurrencyAmount(selectedHub.rawRevenue / selectedHub.ordersCount, activeCurrency, activeGrouping)
+                          : "--"}
                       </span>
-                      <span className="text-[9px] text-text-muted block mt-0.5">99.98% SLA Uptime</span>
+                      <span className="text-[9px] text-text-muted block mt-0.5">Revenue / orders in this segment</span>
                     </div>
                   </div>
 
@@ -3144,15 +2614,15 @@ export const WorldGlowMap: React.FC<WorldGlowMapProps> = ({
             {activeTab === "all_locations" && (
               <div className="grid grid-cols-2 gap-2.5 font-mono">
                 <div className="p-3 rounded-xl bg-surface-subtle/80 border border-surface-border">
-                  <span className="text-[10px] uppercase font-bold text-text-muted block">Active Nodes</span>
+                  <span className="text-[10px] uppercase font-bold text-text-muted block">Records</span>
                   <span className="text-lg font-extrabold text-brand-orange tabular-nums mt-0.5 block">
                     {Number(effectiveNodes || 0).toLocaleString()}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-subtle/80 border border-surface-border">
-                  <span className="text-[10px] uppercase font-bold text-text-muted block">Online Tracks</span>
+                  <span className="text-[10px] uppercase font-bold text-text-muted block">Segments Mapped</span>
                   <span className="text-lg font-extrabold text-brand-orange tabular-nums mt-0.5 block">
-                    {Number(flowsCount || 0).toLocaleString()}
+                    {activeGeo.hubs.length.toLocaleString()}
                   </span>
                 </div>
               </div>

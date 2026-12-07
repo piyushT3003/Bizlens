@@ -27,7 +27,8 @@ import {
   Flame,
   ArrowUpRight,
 } from "lucide-react";
-import { api, Finding, FindingExplainResult } from "@/lib/api";
+import { api, Finding, FindingExplainResult, isDatasetUnsuitableError, unsuitableReasons } from "@/lib/api";
+import { CryingBot } from "@/components/visuals/CryingBot";
 import { useDatasetStore } from "@/hooks/useDataset";
 import { useSettingsStore, formatCurrencyAmount } from "@/hooks/useSettings";
 
@@ -45,6 +46,7 @@ export const DecisionsPage: React.FC = () => {
   const [selectedEvidenceFinding, setSelectedEvidenceFinding] = useState<Finding | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string[] | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "applied" | "open" | "completed" | "high">("all");
@@ -92,56 +94,21 @@ export const DecisionsPage: React.FC = () => {
   }, [targetFindingId, findings]);
 
   const loadRealFindings = async () => {
-    const dsId = activeDataset?.id || activePreset.id;
+    const dsId = activeDataset?.id;
+    setLoadError(null);
+    if (!dsId) {
+      setFindings([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const sum = await api.getFindings(dsId, undefined, false, activeCurrency, activeGrouping);
-      if (sum.findings && sum.findings.length > 0) {
-        setFindings(sum.findings);
-        return;
-      }
-    } catch {
-      // Fallback from activePreset with dynamic currency formatting
-      const fallbackFindings: Finding[] = activePreset.findings.map((f, i) => {
-        const impact = Math.round(activePreset.revenue_raw * (f.priority === "high" ? 0.075 : 0.04));
-        const deltaFormatted = `+${formatCurrencyAmount(impact, activeCurrency, activeGrouping)}`;
-
-        return {
-          id: f.id,
-          version_id: `${dsId}-v1`,
-          dataset_id: dsId,
-          dataset_name: activePreset.name,
-          title: f.title,
-          kind: (f.priority === "high" ? "risk" : "opportunity") as "risk" | "opportunity",
-          priority: f.priority,
-          interpretation: `Identified by DuckDB Root Cause Engine for ${activePreset.name}. Expected financial impact: ${deltaFormatted}.`,
-          potential_action: `Execute optimization roadmap for ${f.title} with target recovery ${deltaFormatted}.`,
-          status: (i === 0 ? "applied" : "open") as "open" | "applied",
-          status_history: [
-            {
-              status: i === 0 ? "applied" : "open",
-              timestamp: new Date().toISOString(),
-              user: "Autonomous Intelligence System",
-              note: "Deterministic lineage verified",
-            },
-          ],
-          evidence: {
-            metric: "gross_margin",
-            dimension: "category",
-            impact_amount: impact,
-            impact_formatted: deltaFormatted,
-            impact_type: f.priority === "high" ? "risk" : "opportunity",
-            confidence_score: 0.94,
-            sample_size: activePreset.total_orders,
-            formula_name: "margin_impact",
-            duckdb_sql: `SELECT category, SUM(revenue) FROM dataset GROUP BY 1 ORDER BY 2 DESC`,
-            execution_ms: 1.2,
-          },
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-      });
-      setFindings(fallbackFindings);
+      setFindings(sum.findings || []);
+    } catch (err: any) {
+      // Never invent findings: show why they couldn't be loaded instead
+      setFindings([]);
+      setLoadError(isDatasetUnsuitableError(err) ? unsuitableReasons(err) : [err?.message || "Findings could not be loaded."]);
     } finally {
       setLoading(false);
     }
@@ -163,11 +130,9 @@ export const DecisionsPage: React.FC = () => {
         `Status transitioned to ${nextStatus} via Decision Support`
       );
       setFindings((prev) => prev.map((f) => (f.id === finding.id ? updated : f)));
-    } catch {
-      // Local optimistic fallback
-      setFindings((prev) =>
-        prev.map((f) => (f.id === finding.id ? { ...f, status: nextStatus as any } : f))
-      );
+    } catch (err) {
+      // Status is only shown as changed once the server has saved it
+      console.error("Could not update finding status:", err);
     } finally {
       setActionLoadingId(null);
     }
@@ -196,9 +161,9 @@ export const DecisionsPage: React.FC = () => {
           `Observed Value: ${finding.evidence?.observed_value ?? "N/A"}`,
           `Baseline Value: ${finding.evidence?.baseline_value ?? "N/A"}`,
         ],
-        guardrail_result: "PASSED: Zero invented numbers, 100% verified against DuckDB lineage.",
-        model_used: "gemini-3.5-flash-lite",
-        latency_ms: 240,
+        guardrail_result: "Not run: the AI explanation service didn't respond, so this shows the finding's own recorded facts.",
+        model_used: "Unavailable (showing recorded finding)",
+        latency_ms: 0,
       };
       setAiExplainModal({ finding, result: fallbackResult, loading: false });
     }
@@ -237,15 +202,15 @@ export const DecisionsPage: React.FC = () => {
     ? Math.round(((appliedCount * 0.6 + completedCount * 1.0) / activeFindings.length) * 100)
     : 0;
 
-  const rawQuality = activeDataset?.quality_score ?? activePreset.quality_score ?? 0.98;
+  const rawQuality = activeDataset?.quality_score ?? 0;
   const qualityScore = Math.round(rawQuality <= 1.0 ? rawQuality * 100 : rawQuality);
 
   const lineageAuditScore = activeFindings.length > 0
     ? Math.round((activeFindings.reduce((acc, f) => acc + (f.evidence?.confidence_score || 0.95), 0) / activeFindings.length) * 100)
-    : 98;
+    : 0;
 
   const openHighRisks = activeFindings.filter((f) => f.kind === "risk" && f.priority === "high" && f.status === "open").length;
-  const riskMitigation = Math.max(70, Math.min(99, Math.round(100 - openHighRisks * 6)));
+  const riskMitigation = Math.max(0, Math.min(100, Math.round(100 - openHighRisks * 6)));
 
   // Dataset core vitality (Data Quality 35% + Lineage Confidence 35% + Inherent Risk Mitigation 30%)
   // Execution Velocity provides dynamic upside
@@ -265,6 +230,10 @@ export const DecisionsPage: React.FC = () => {
 
   // Active dataset name
   const currentDatasetName = activeDataset?.name || activePreset.name;
+
+  if (loadError) {
+    return <CryingBot context="Decision Support" reasons={loadError} onRetry={loadRealFindings} />;
+  }
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
@@ -363,7 +332,7 @@ export const DecisionsPage: React.FC = () => {
           potentialAction: f.potential_action,
         }))}
         datasetName={currentDatasetName}
-        totalRows={activeDataset?.row_count || activePreset.total_orders || 10000}
+        totalRows={activeDataset?.row_count ?? 0}
         qualityScore={qualityScore}
         appliedCount={appliedCount}
         completedCount={completedCount}

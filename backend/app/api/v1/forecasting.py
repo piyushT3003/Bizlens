@@ -16,6 +16,7 @@ from app.schemas.forecasting import (
     ForecastObservatoryResponse,
     ObservatoryExplainRequest,
 )
+from app.services.dataset_suitability import require as require_suitability
 
 router = APIRouter(prefix="/forecasting", tags=["Forecasting & Observatory"])
 
@@ -39,6 +40,7 @@ def get_observatory_data(
     root-cause contribution decomposition, de-trended anomalies, and scenario flow graph.
     If the dataset has fewer than 12 temporal intervals, cleanly returns status='insufficient_history'.
     """
+    require_suitability(db, dataset_id, "forecast")
     return forecasting_engine.get_observatory_data(
         db=db,
         dataset_id=dataset_id,
@@ -60,6 +62,7 @@ def explain_observatory(
     current_user: User = Depends(get_current_user),
 ):
     """Generates a guardrailed AI explanation of the forecast and contribution dynamics."""
+    require_suitability(db, request.dataset_id, "forecast")
     obs_data = forecasting_engine.get_observatory_data(
         db=db,
         dataset_id=request.dataset_id,

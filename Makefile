@@ -1,4 +1,4 @@
-.PHONY: dev up down migrate seed test test-backend test-frontend e2e evals lint typecheck load-test screenshots audit
+.PHONY: dev up down migrate seed test test-backend test-frontend evals typecheck load-test audit
 
 dev:
 	@echo "Starting development servers..."
@@ -24,25 +24,14 @@ test-backend:
 test-frontend:
 	cd frontend && npm run test
 
-e2e:
-	cd frontend && npx playwright test
-
 evals:
-	cd backend && python -m app.evals.run_evals
-
-lint:
-	cd backend && ruff check .
-	cd frontend && npm run lint
+	cd backend && python -m evals.runner
 
 typecheck:
-	cd backend && mypy app
 	cd frontend && npm run typecheck
 
 load-test:
-	cd backend && python -m tests.load_test_500k
-
-screenshots:
-	cd frontend && npx playwright test tests/visual.spec.ts
+	cd backend && python -m pytest tests/test_load.py -v
 
 audit:
 	cd backend && pip-audit

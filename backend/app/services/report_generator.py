@@ -1233,7 +1233,8 @@ class ReportGenerator:
     ) -> None:
         """Renders an executive ReportLab PDF with Quantum Horizon branding, KPI scorecards, server-rendered charts, and audit lineage."""
         if not HAS_REPORTLAB or SimpleDocTemplate is None:
-            pdf_path.write_bytes(b"%PDF-1.4\n%BizLens Executive Report Placeholder\n%%EOF")
+            # Never write a fake/empty PDF: the download endpoint explains that the PDF engine is missing
+            logger.warning("reportlab is not installed; skipping PDF rendering for %s", pdf_path.name)
             return
         doc = SimpleDocTemplate(
             str(pdf_path),

@@ -24,16 +24,11 @@ export interface IsoCubeMapProps {
 }
 
 export const IsoCubeMap: React.FC<IsoCubeMapProps> = ({
-  items = [
-    { dimension_value: "Electronics", share_pct: 48.2, delta_formatted: "+₹24.50 L", prior_value: 850000, current_value: 1120000, delta_abs: 270000, rank: 1 },
-    { dimension_value: "Apparel", share_pct: 25.0, delta_formatted: "+₹14.20 L", prior_value: 620000, current_value: 760000, delta_abs: 140000, rank: 2 },
-    { dimension_value: "Home & Kitchen", share_pct: 16.1, delta_formatted: "-₹6.10 L", prior_value: 410000, current_value: 320000, delta_abs: -90000, rank: 3 },
-    { dimension_value: "Beauty", share_pct: 10.7, delta_formatted: "+₹4.00 L", prior_value: 220000, current_value: 280000, delta_abs: 60000, rank: 4 },
-  ],
+  items = [],
   selectedDimension = "category",
   onDimensionChange,
   onSegmentClick,
-  activeDatasetName = "Sample Retail Q3",
+  activeDatasetName = "Active dataset",
   currencySymbol = "₹",
   className,
 }) => {
@@ -44,6 +39,14 @@ export const IsoCubeMap: React.FC<IsoCubeMapProps> = ({
   const baseW = 46;
   const baseH = 22;
   const originY = 152; // Raised to leave ample vertical space for bottom labels
+
+  if (!items || items.length === 0) {
+    return (
+      <div className={cn("h-64 flex items-center justify-center text-xs text-text-muted border border-surface-border rounded-2xl bg-surface-card", className)}>
+        No segment contribution data for this dataset.
+      </div>
+    );
+  }
 
   const handleSelect = (item: ContributionItem) => {
     setSelectedSegment(item);

@@ -11,7 +11,9 @@ Includes:
 import uuid
 import json
 from datetime import datetime, timezone
-from typing import List, Optional, Dict, Any, Generator
+from typing import List, Optional, Dict, Any, Generator, Tuple
+from app.services.gemini_client import gemini_client
+from app.services.dataset_suitability import assess_dataset, DatasetUnsuitableError
 from pathlib import Path
 from fastapi import APIRouter, Depends, Query, status, Body
 from fastapi.responses import StreamingResponse
@@ -297,6 +299,17 @@ def _resolve_parquet_path(raw_path: Optional[str]) -> Optional[Path]:
     return None
 
 
+def _require_usable_dataset(db: Session, context_mode: Optional[str], ds_id: str) -> None:
+    """Dataset questions are only answered from datasets BizLens can actually analyse."""
+    if context_mode == "general" or not ds_id:
+        return
+    result = assess_dataset(db, ds_id)
+    if result and not result["usable"]:
+        raise DatasetUnsuitableError(
+            "Snap! This dataset can't be analysed. " + result["reasons"][0], result["reasons"], "ask"
+        )
+
+
 def _resolve_dataset_context(
     db: Session,
     user_id: str,
@@ -332,7 +345,9 @@ def _resolve_dataset_context(
             elif "adventure" in d_lower:
                 target_ds = dataset_query.filter(Dataset.name.ilike("%adventure%")).first()
 
-    if not target_ds:
+    if not target_ds and not is_explicit:
+        # No dataset chosen: use the most recent one. A dataset that was asked for by id but
+        # doesn't exist is never swapped for a different dataset.
         target_ds = dataset_query.order_by(Dataset.updated_at.desc()).first()
 
     # Resolve active version parquet path
@@ -490,6 +505,7 @@ def ask_bizlens(
         if payload.context_mode != "general"
         else (None, {}, "", 1, "", [], {}, "")
     )
+    _require_usable_dataset(db, payload.context_mode, ds_id)
 
     # 4. Extract recent conversation history for multi-turn awareness
     history = []
@@ -606,6 +622,7 @@ def stream_ask_bizlens(
         if payload.context_mode != "general"
         else (None, {}, "", 1, "", [], {}, "")
     )
+    _require_usable_dataset(db, payload.context_mode, ds_id)
 
     # Extract prior conversation history for multi-turn conversational awareness
     history = []

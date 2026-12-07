@@ -7,6 +7,7 @@ RULES.md Mandate:
 """
 
 import re
+import duckdb
 import time
 import json
 from typing import Dict, Any, List, Optional, Tuple, Set, Generator
@@ -467,7 +468,7 @@ class AIOrchestrator:
             return "compare_periods", ["total_revenue", "gross_profit"], None, None, "DESC", None
 
         # 5. Trend / Time-series
-        if any(w in q_lower for w in ("trend", "progression", "over time", "monthly", "quarterly", "daily", "timeline", "by month", "by quarter", "by year")):
+        if any(w in q_lower for w in ("trend", "progression", "over time", "monthly", "quarterly", "daily", "timeline", "by month", "by quarter", "by year", "last month", "this month", "per month", "each month", "month wise", "month-wise", "month on month")):
             if "date" not in role_to_col:
                 return "trend", [], None, "Time-series trend analysis is unavailable because this dataset has no mapped Date/Timestamp column.", "DESC", None
             return "trend", ["total_revenue"], None, None, "DESC", None
@@ -674,12 +675,108 @@ class AIOrchestrator:
         group_by = role_to_col.get("category")
         return "get_kpis", metric_ids, group_by, None, "DESC", None
 
+    def _compute_extra_facts(
+        self,
+        operation: str,
+        query: str,
+        parquet_path: Path,
+        role_to_col: Dict[str, str],
+        col_to_role: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Extra DuckDB facts for questions the KPI query alone can't answer:
+        a monthly revenue series for trend questions, and a side-by-side of the
+        segments the user named ("Electronics vs Apparel")."""
+        out: Dict[str, Any] = {"lines": [], "facts": [], "values": [], "interp": None}
+        rev_col = role_to_col.get("revenue")
+        if not rev_col or not parquet_path or not parquet_path.exists():
+            return out
+        m_def = metric_registry.get_metric("total_revenue")
+
+        def fmt(v: float) -> str:
+            return format_metric_value(v, m_def.unit if m_def else "currency", m_def.format_str if m_def else "₹#,##0.00")
+
+        def q(c: str) -> str:
+            return '"' + c.replace('"', '""') + '"'
+
+        p_str = str(parquet_path).replace("\\", "/").replace("'", "''")
+        con = duckdb.connect()
+        try:
+            # a) Monthly trend
+            date_col = role_to_col.get("date")
+            if operation == "trend" and date_col:
+                rows = con.execute(f"""
+                    SELECT strftime(CAST(TRY_CAST({q(date_col)} AS TIMESTAMP) AS DATE), '%Y-%m') AS m,
+                           SUM(TRY_CAST({q(rev_col)} AS DOUBLE)) AS r
+                    FROM read_parquet('{p_str}')
+                    WHERE TRY_CAST({q(date_col)} AS TIMESTAMP) IS NOT NULL
+                    GROUP BY 1 ORDER BY 1
+                """).fetchall()
+                rows = [(m, float(r)) for m, r in rows if m and r is not None][-12:]
+                if rows:
+                    out["lines"].append("• Monthly revenue (last {} months):".format(len(rows)))
+                    for m, r in rows:
+                        out["lines"].append(f"   {m}: **{fmt(r)}**")
+                        out["values"].append(r)
+                        out["facts"].append({"id": f"month_{m}", "label": f"Revenue {m}", "value": r, "formatted_value": fmt(r)})
+                    if len(rows) >= 2:
+                        (pm, pr), (lm, lr) = rows[-2], rows[-1]
+                        chg = (lr - pr) / pr * 100.0 if pr else None
+                        peak = max(rows, key=lambda x: x[1])
+                        low = min(rows, key=lambda x: x[1])
+                        if chg is not None:
+                            out["values"].append(round(chg, 1))
+                        out["interp"] = (
+                            f"Latest month {lm} brought in {fmt(lr)}"
+                            + (f", {chg:+.1f}% vs {pm} ({fmt(pr)})" if chg is not None else "")
+                            + f". The strongest month was {peak[0]} ({fmt(peak[1])}) and the weakest {low[0]} ({fmt(low[1])})."
+                        )
+                        out["values"].extend([peak[1], low[1]])
+
+            # b) Named segments ("Electronics vs Apparel")
+            ql = query.lower()
+            dim_cols: List[Tuple[str, str]] = []
+            for role in ("category", "product", "region", "customer"):
+                cols = [c for c, r in (col_to_role or {}).items() if r == role] or ([role_to_col[role]] if role_to_col.get(role) else [])
+                for c in cols:
+                    if (c, role) not in dim_cols:
+                        dim_cols.append((c, role))
+            for col, role in dim_cols:
+                vals = [v[0] for v in con.execute(
+                    f"SELECT DISTINCT CAST({q(col)} AS VARCHAR) FROM read_parquet('{p_str}') WHERE {q(col)} IS NOT NULL LIMIT 2000"
+                ).fetchall()]
+                named = [v for v in vals if v and len(v.strip()) >= 2 and re.search(r"(?<![a-z0-9])" + re.escape(v.strip().lower()) + r"(?![a-z0-9])", ql)]
+                if len(named) >= 2:
+                    in_list = ", ".join("'" + v.replace("'", "''") + "'" for v in named)
+                    seg = con.execute(f"""
+                        SELECT CAST({q(col)} AS VARCHAR) AS k, SUM(TRY_CAST({q(rev_col)} AS DOUBLE)) AS r, COUNT(*) AS n
+                        FROM read_parquet('{p_str}') WHERE CAST({q(col)} AS VARCHAR) IN ({in_list})
+                        GROUP BY 1 ORDER BY 2 DESC
+                    """).fetchall()
+                    total = con.execute(f"SELECT SUM(TRY_CAST({q(rev_col)} AS DOUBLE)) FROM read_parquet('{p_str}')").fetchone()[0] or 0
+                    out["lines"].append(f"• Comparison by {col}:")
+                    for k, r, n in seg:
+                        share = (r / total * 100.0) if total else 0.0
+                        out["lines"].append(f"   {k}: **{fmt(r)}** ({share:.1f}% of revenue, {n:,} records)")
+                        out["values"].extend([float(r), round(share, 1), float(n)])
+                        out["facts"].append({"id": f"seg_{re.sub(r'[^a-zA-Z0-9_]', '_', k)}", "label": k, "value": float(r), "formatted_value": fmt(r), "share": f"{share:.1f}%"})
+                    if len(seg) >= 2 and seg[1][1]:
+                        gap = (seg[0][1] - seg[1][1]) / seg[1][1] * 100.0
+                        out["values"].append(round(gap, 1))
+                        out["interp"] = f"{seg[0][0]} earns {gap:.1f}% more revenue than {seg[1][0]} ({fmt(seg[0][1])} vs {fmt(seg[1][1])})."
+                    break
+        except Exception as e:
+            logger.warning("Extra Ask facts skipped: %s", e)
+        finally:
+            con.close()
+        return out
+
     def _generate_deterministic_fallback_blocks(
         self,
         query_res: Optional[AnalyticsQueryResult],
         group_by_role: Optional[str],
         unavailable_note: Optional[str] = None,
         order_direction: str = "DESC",
+        extra: Optional[Dict[str, Any]] = None,
     ) -> List[ChatMessageBlock]:
         """Synthesizes high-fidelity, strictly fact-grounded blocks when Gemini is offline or guardrail fails."""
         blocks: List[ChatMessageBlock] = []
@@ -741,6 +838,9 @@ class AIOrchestrator:
                     rev_str = f" ({fmt})"
                 fact_lines.append(f"• {seg_label} (#{item.rank} {item.dimension_value}){rev_str}: {item.share_pct}% share of total volume")
 
+        if extra and extra.get("lines"):
+            fact_lines = list(extra["lines"]) + fact_lines
+
         blocks.append(
             ChatMessageBlock(
                 tag="CALCULATED FACT",
@@ -752,6 +852,8 @@ class AIOrchestrator:
 
         # Interpretation Block
         interp_lines = []
+        if extra and extra.get("interp"):
+            interp_lines.append(extra["interp"])
         if rev and rev.value and margin and margin.value:
             if margin.value >= 35.0:
                 interp_lines.append(f"Overall operating profitability is robust at a **{margin.formatted_value}** gross margin on **{rev.formatted_value}** in recorded sales [FACT: total_revenue, gross_margin_pct].")
@@ -1028,6 +1130,13 @@ class AIOrchestrator:
                         "unit": "percentage",
                     })
 
+        extra = self._compute_extra_facts(operation, query, parquet_path, role_to_col, col_to_role)
+        fact_set.extend(extra["facts"])
+        for v in extra["values"]:
+            fact_values.append(v)
+            if abs(v) >= 100_000:
+                fact_values.extend([round(v / 100_000.0, 2), round(v / 10_000_000.0, 2)])
+
         fact_ids = [f["id"] for f in fact_set]
 
         # 5. AI Synthesis or Fallback
@@ -1064,7 +1173,7 @@ class AIOrchestrator:
             )
 
         if not ai_generated_text:
-            blocks = self._generate_deterministic_fallback_blocks(query_res, group_by_role, order_direction=order_direction)
+            blocks = self._generate_deterministic_fallback_blocks(query_res, group_by_role, order_direction=order_direction, extra=extra)
             full_text = " ".join(b.content for b in blocks)
             guardrail_res = guardrail.verify_response(full_text, fact_values=fact_values)
             metadata = ShowYourWorkMetadata(
@@ -1104,7 +1213,7 @@ class AIOrchestrator:
 
         if not guardrail_res.passed:
             logger.warning("AI output failed guardrail twice. Falling back to certified facts-only.")
-            blocks = self._generate_deterministic_fallback_blocks(query_res, group_by_role, order_direction=order_direction)
+            blocks = self._generate_deterministic_fallback_blocks(query_res, group_by_role, order_direction=order_direction, extra=extra)
             blocks.append(
                 ChatMessageBlock(
                     tag="NOTICE",

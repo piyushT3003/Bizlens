@@ -10,7 +10,7 @@ import { SensitivityMatrix } from "@/components/visuals/SensitivityMatrix";
 import { EvidenceDrawer, LineageStep } from "@/components/ui/EvidenceDrawer";
 import { ExplainDrawer } from "@/components/ui/ExplainDrawer";
 import { useAnalytics } from "@/hooks/useAnalytics";
-import { useDatasetStore, PRESET_DATASETS, PresetDatasetMetadata } from "@/hooks/useDataset";
+import { useDatasetStore } from "@/hooks/useDataset";
 import { useSettingsStore, getCurrencySymbol, formatCurrencyAmount } from "@/hooks/useSettings";
 import {
   api,
@@ -21,7 +21,10 @@ import {
   TrajectoryPoint,
   WaterfallStep,
   SensitivityCell,
+  isDatasetUnsuitableError,
+  unsuitableReasons,
 } from "@/lib/api";
+import { CryingBot } from "@/components/visuals/CryingBot";
 import {
   Filter,
   Calendar,
@@ -53,347 +56,34 @@ function formatCurrency(val: number, sym: string = "₹", grouping: string = "la
 }
 
 
-const DEFAULT_PRESET: PresetDatasetMetadata = {
-  id: "ds-retail-q3",
-  name: "Sample Retail Q3",
-  description: "Multichannel retail transactions across North America and Europe.",
-  source_filename_sanitized: "retail_q3_enterprise.parquet",
-  status: "ready",
-  row_count: 11106,
-  col_count: 14,
-  quality_score: 94.2,
-  created_at: "2026-09-30T18:00:00Z",
-  updated_at: "2026-10-06T12:00:00Z",
-  currency_symbol: "₹",
-  revenue_formatted: "₹1,12,93,000",
-  revenue_raw: 11293000,
-  gross_profit_formatted: "₹24,50,580",
-  gross_margin_pct: 21.7,
-  total_orders: 12480,
-  exchange_net: "₹12.48L Net",
-  exchange_gross: "₹12.40L Gross",
-  exchange_insights: "10+ Insights",
-  exchange_features: "109+ Features",
-  exchange_kpis: "10 KPIs",
-  exchange_solved: "1899+ Solved",
-  map_nodes: 11106,
-  map_clusters: 130,
-  map_flows: 1301,
-  map_throughput: 1336,
-  map_ingestion_stream: "₹12.48 L Ingestion",
-  map_active_clusters: 85,
-  categories: [
-    { name: "Electronics", share_pct: 48.2, delta_formatted: "+₹24.50 L" },
-    { name: "Apparel", share_pct: 25.0, delta_formatted: "+₹14.20 L" },
-    { name: "Home & Kitchen", share_pct: 16.1, delta_formatted: "-₹6.10 L" },
-    { name: "Beauty", share_pct: 10.7, delta_formatted: "+₹4.00 L" },
-  ],
-  root_anomaly_title: "Margin Anomaly Analysis",
-  root_anomaly_bullets: [
-    "Volume surge observed in promotional period",
-    "Logistics surcharge compressed margin on bulky SKUs",
-    "Supplier discount tier expired mid-quarter",
-  ],
-  findings: [
-    { id: "pricing", title: "Dynamic Pricing Alignment", delta: "+₹8.2L", risk: "Low", priority: "high" },
-    { id: "inventory", title: "Inventory Reallocation West", delta: "+₹4.5L", risk: "Medium", priority: "medium" },
-    { id: "supplier", title: "Supplier Rebate Renegotiation", delta: "+₹3.1L", risk: "Low", priority: "low" },
-    { id: "campaign", title: "Campaign Re-targeting Q4", delta: "+₹5.8L", risk: "Low", priority: "medium" },
-  ],
-};
-
-function generateWaterfallSteps(
-  rawRev: number,
-  currency: string,
-  grouping: string,
-  categories: Array<{ name: string; share_pct: number }>,
-  grossMarginPct: number = 21.7
-): WaterfallStep[] {
-  const baselineRev = Math.round(rawRev * 0.88);
-  const topCat = categories[0] || { name: "Primary Category", share_pct: 48 };
-  const secondCat = categories[1] || { name: "Secondary Category", share_pct: 25 };
-
-  const cat1Delta = Math.round((rawRev - baselineRev) * (topCat.share_pct / 100));
-  const cat2Delta = Math.round((rawRev - baselineRev) * (secondCat.share_pct / 100));
-  const aspEffect = Math.round(rawRev * 0.035);
-  const costDrag = -Math.round(rawRev * 0.022);
-  const finalOutcome = baselineRev + cat1Delta + cat2Delta + aspEffect + costDrag;
-
-  return [
-    {
-      label: "Prior Baseline",
-      delta_value: baselineRev,
-      delta_formatted: formatCurrencyAmount(baselineRev, currency, grouping),
-      running_total: baselineRev,
-      running_formatted: formatCurrencyAmount(baselineRev, currency, grouping),
-      step_type: "baseline",
-    },
-    {
-      label: `${topCat.name} Lift`,
-      delta_value: cat1Delta,
-      delta_formatted: `+${formatCurrencyAmount(cat1Delta, currency, grouping)}`,
-      running_total: baselineRev + cat1Delta,
-      running_formatted: formatCurrencyAmount(baselineRev + cat1Delta, currency, grouping),
-      step_type: "positive",
-    },
-    {
-      label: `${secondCat.name} Lift`,
-      delta_value: cat2Delta,
-      delta_formatted: `+${formatCurrencyAmount(cat2Delta, currency, grouping)}`,
-      running_total: baselineRev + cat1Delta + cat2Delta,
-      running_formatted: formatCurrencyAmount(baselineRev + cat1Delta + cat2Delta, currency, grouping),
-      step_type: "positive",
-    },
-    {
-      label: "ASP Realization",
-      delta_value: aspEffect,
-      delta_formatted: `+${formatCurrencyAmount(aspEffect, currency, grouping)}`,
-      running_total: baselineRev + cat1Delta + cat2Delta + aspEffect,
-      running_formatted: formatCurrencyAmount(baselineRev + cat1Delta + cat2Delta + aspEffect, currency, grouping),
-      step_type: "positive",
-    },
-    {
-      label: "COGS / Surcharges",
-      delta_value: costDrag,
-      delta_formatted: `-${formatCurrencyAmount(Math.abs(costDrag), currency, grouping)}`,
-      running_total: finalOutcome,
-      running_formatted: formatCurrencyAmount(finalOutcome, currency, grouping),
-      step_type: "negative",
-    },
-    {
-      label: "Realized Outcome",
-      delta_value: finalOutcome,
-      delta_formatted: formatCurrencyAmount(finalOutcome, currency, grouping),
-      running_total: finalOutcome,
-      running_formatted: formatCurrencyAmount(finalOutcome, currency, grouping),
-      step_type: "result",
-    },
-  ];
-}
-
-function generateSensitivityMatrix(
-  baseProfit: number,
+/** Revenue bridge from the forecast engine's real prior-vs-current contribution per segment. */
+function buildRevenueBridge(
+  items: Array<{ dimension_value: string; prior_value: number; current_value: number; delta_abs: number }> | undefined,
   currency: string,
   grouping: string
-): SensitivityCell[][] {
-  const priceDeltas = [10, 5, 0, -5, -10];
-  const costDeltas = [-10, -5, 0, 5, 10];
-
-  return priceDeltas.map((p) =>
-    costDeltas.map((c) => {
-      const profitDeltaPct = Math.round((p * 1.45 - c * 0.95) * 10) / 10;
-      const simulatedProfit = Math.round(baseProfit * (1 + profitDeltaPct / 100));
-      return {
-        price_delta_pct: p,
-        cost_delta_pct: c,
-        simulated_profit: simulatedProfit,
-        profit_formatted: formatCurrencyAmount(simulatedProfit, currency, grouping),
-        profit_delta_pct: profitDeltaPct,
-        is_baseline: p === 0 && c === 0,
-      };
-    })
-  );
-}
-
-function createFallbackObservatory(
-  preset?: PresetDatasetMetadata | null,
-  dimension: string = "category",
-  currency: string = "INR",
-  grouping: string = "lakh_crore",
-  customDataset?: { id: string; name: string } | null,
-  customBreakdown?: any[] | null,
-  customMetrics?: Record<string, any> | null
-): ForecastObservatoryData {
-  const safePreset =
-    preset ||
-    (Array.isArray(PRESET_DATASETS) && PRESET_DATASETS.length > 0 ? PRESET_DATASETS[0] : DEFAULT_PRESET);
-  
-  const isCustom = !!(customDataset && !PRESET_DATASETS.some((p) => p.id === customDataset.id));
-  const rawRev = customMetrics?.total_revenue?.value || safePreset.revenue_raw || 11293000;
-  const isTech = !isCustom && safePreset.id === "ds-tech-hardware";
-  const isSaas = !isCustom && safePreset.id === "ds-saas-cloud";
-
-  const accuracy = isTech ? 96.4 : isSaas ? 97.2 : 94.8;
-  const baselineBeat = isTech ? 21.8 : isSaas ? 24.5 : 18.4;
-  const coverage = isTech ? 96.0 : isSaas ? 96.8 : 95.0;
-
-  // Build categories from customBreakdown if available, else from safePreset
-  let categories: Array<{ name: string; share_pct: number; delta_formatted: string }>;
-  if (isCustom && customBreakdown && customBreakdown.length > 0) {
-    categories = customBreakdown.slice(0, 6).map((b: any, idx: number) => {
-      const share = b.share_pct || Math.round(100 / customBreakdown.length);
-      const val = b.metrics?.total_revenue != null ? Number(b.metrics.total_revenue) : Math.round(rawRev * (share / 100));
-      return {
-        name: b.dimension_value || `Segment ${idx + 1}`,
-        share_pct: share,
-        delta_formatted: `+${formatCurrencyAmount(Math.round(val * 0.09), currency, grouping)}`,
-      };
+): WaterfallStep[] {
+  if (!items || items.length === 0) return [];
+  const prior = items.reduce((acc, it) => acc + (Number(it.prior_value) || 0), 0);
+  const current = items.reduce((acc, it) => acc + (Number(it.current_value) || 0), 0);
+  const fmt = (v: number) => formatCurrencyAmount(v, currency, grouping);
+  const steps: WaterfallStep[] = [
+    { label: "Prior Period", delta_value: prior, delta_formatted: fmt(prior), running_total: prior, running_formatted: fmt(prior), step_type: "baseline" },
+  ];
+  let running = prior;
+  for (const it of items) {
+    const d = Number(it.delta_abs) || (Number(it.current_value) || 0) - (Number(it.prior_value) || 0);
+    running += d;
+    steps.push({
+      label: it.dimension_value,
+      delta_value: d,
+      delta_formatted: `${d >= 0 ? "+" : "-"}${fmt(Math.abs(d))}`,
+      running_total: running,
+      running_formatted: fmt(running),
+      step_type: d >= 0 ? "positive" : "negative",
     });
-  } else {
-    categories = (
-      safePreset.categories && safePreset.categories.length > 0
-        ? safePreset.categories
-        : DEFAULT_PRESET.categories
-    ).map((c) => ({
-      ...c,
-      delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * (c.share_pct / 100) * 0.12), currency, grouping)}`,
-    }));
   }
-
-  let regionBreakdown: Array<{ name: string; share_pct: number; delta_formatted: string }>;
-  if (isCustom && customBreakdown && customBreakdown.length > 0) {
-    regionBreakdown = customBreakdown.slice(0, 6).map((b: any, idx: number) => {
-      const share = b.share_pct || Math.round(100 / customBreakdown.length);
-      const val = b.metrics?.total_revenue != null ? Number(b.metrics.total_revenue) : Math.round(rawRev * (share / 100));
-      return {
-        name: b.dimension_value || `Region ${idx + 1}`,
-        share_pct: share,
-        delta_formatted: `+${formatCurrencyAmount(Math.round(val * 0.09), currency, grouping)}`,
-      };
-    });
-  } else {
-    regionBreakdown = isTech
-      ? [
-          { name: "North America", share_pct: 44.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.44 * 0.09), currency, grouping)}` },
-          { name: "EMEA", share_pct: 31.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.31 * 0.09), currency, grouping)}` },
-          { name: "APAC", share_pct: 19.5, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.195 * 0.09), currency, grouping)}` },
-          { name: "LATAM", share_pct: 5.5, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.055 * 0.09), currency, grouping)}` },
-        ]
-      : isSaas
-      ? [
-          { name: "Americas", share_pct: 52.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.52 * 0.09), currency, grouping)}` },
-          { name: "Europe", share_pct: 28.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.28 * 0.09), currency, grouping)}` },
-          { name: "Asia-Pacific", share_pct: 15.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.15 * 0.09), currency, grouping)}` },
-          { name: "Other", share_pct: 5.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.05 * 0.09), currency, grouping)}` },
-        ]
-      : [
-          { name: "US West", share_pct: 38.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.38 * 0.09), currency, grouping)}` },
-          { name: "US East", share_pct: 32.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.32 * 0.09), currency, grouping)}` },
-          { name: "Europe", share_pct: 20.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.20 * 0.09), currency, grouping)}` },
-          { name: "Asia", share_pct: 10.0, delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.10 * 0.09), currency, grouping)}` },
-        ];
-  }
-
-  const targetDimensionItems = dimension === "region" ? regionBreakdown : categories;
-
-  const contribution_breakdown = targetDimensionItems.map((c, idx) => ({
-    dimension_value: c.name,
-    prior_value: Math.round((rawRev * c.share_pct) / 100 * 0.91),
-    current_value: Math.round((rawRev * c.share_pct) / 100),
-    delta_abs: Math.round((rawRev * c.share_pct) / 100 * 0.09),
-    delta_formatted: c.delta_formatted,
-    share_pct: c.share_pct,
-    rank: idx + 1,
-  }));
-
-  const held_out_table = [
-    { period_label: "Week 32", actual_value: Math.round(rawRev * 0.078), predicted_value: Math.round(rawRev * 0.076), error_pct: 2.5, within_interval: true },
-    { period_label: "Week 33", actual_value: Math.round(rawRev * 0.082), predicted_value: Math.round(rawRev * 0.081), error_pct: 1.2, within_interval: true },
-    { period_label: "Week 34", actual_value: Math.round(rawRev * 0.085), predicted_value: Math.round(rawRev * 0.084), error_pct: 1.1, within_interval: true },
-    { period_label: "Week 35", actual_value: Math.round(rawRev * 0.089), predicted_value: Math.round(rawRev * 0.087), error_pct: 2.2, within_interval: true },
-    { period_label: "Week 36", actual_value: Math.round(rawRev * 0.094), predicted_value: Math.round(rawRev * 0.092), error_pct: 2.1, within_interval: true },
-    { period_label: "Week 37", actual_value: Math.round(rawRev * 0.098), predicted_value: Math.round(rawRev * 0.097), error_pct: 1.0, within_interval: true },
-  ];
-
-  const forecast_series = [
-    { period_label: "Q3 Actual", actual_value: rawRev, projected_value: null, lower_bound_95: null, upper_bound_95: null, is_projected: false },
-    { period_label: "Month 1 Proj", actual_value: null, projected_value: Math.round(rawRev * 0.36), lower_bound_95: Math.round(rawRev * 0.33), upper_bound_95: Math.round(rawRev * 0.39), is_projected: true },
-    { period_label: "Month 2 Proj", actual_value: null, projected_value: Math.round(rawRev * 0.38), lower_bound_95: Math.round(rawRev * 0.34), upper_bound_95: Math.round(rawRev * 0.42), is_projected: true },
-    { period_label: "Month 3 Proj", actual_value: null, projected_value: Math.round(rawRev * 0.41), lower_bound_95: Math.round(rawRev * 0.37), upper_bound_95: Math.round(rawRev * 0.46), is_projected: true },
-  ];
-
-  const topCategoryName = categories[0]?.name || "Core Portfolio";
-  const scenario_flow: ScenarioFlowNode[] = [
-    {
-      node_id: "driver_1",
-      type: "driver",
-      title: isCustom
-        ? `${topCategoryName} Pricing & Allocation (+10.0%)`
-        : isTech
-        ? "GPU Accelerator Allocation"
-        : isSaas
-        ? "Enterprise Seat Retention"
-        : "Price Elasticity Shift",
-      delta_formatted: isCustom ? "+10.0% Allocation" : isTech ? "+18.4% Accel" : isSaas ? "+12.2% Seats" : "+8.5% Price",
-      elasticity: isCustom ? -0.75 : isTech ? 1.45 : isSaas ? 1.35 : -0.80,
-      detail: `Primary growth catalyst observed in ${topCategoryName}`,
-    },
-    {
-      node_id: "metric_1",
-      type: "metric",
-      title: `${topCategoryName} Velocity Response`,
-      delta_formatted: categories[0]?.delta_formatted || "+14.2%",
-      elasticity: isCustom ? 1.05 : isTech ? 1.15 : isSaas ? 1.25 : 1.15,
-      detail: `${categories[0]?.share_pct || 48}% contribution to portfolio net delta`,
-    },
-    {
-      node_id: "outcome_1",
-      type: "outcome",
-      title: "Consolidated Gross Margin",
-      delta_formatted: `+${formatCurrencyAmount(Math.round(rawRev * 0.024), currency, grouping)}`,
-      elasticity: null,
-      detail: `Projected portfolio margin reaching ${((customMetrics?.gross_margin_pct?.value || safePreset.gross_margin_pct || 21.7) + 2.4).toFixed(1)}% (+240 bps)`,
-    },
-  ];
-
-  const bullets =
-    safePreset.root_anomaly_bullets && safePreset.root_anomaly_bullets.length > 0
-      ? safePreset.root_anomaly_bullets
-      : DEFAULT_PRESET.root_anomaly_bullets;
-
-  const anomalies: AnomalyItem[] = bullets.map((b, idx) => ({
-    period_label: `2024-W${38 + idx}`,
-    metric_id: idx === 0 ? "volume_surge" : idx === 1 ? "margin_pressure" : "mix_shift",
-    actual_value: Math.round(rawRev * (0.28 + idx * 0.05)),
-    expected_value: Math.round(rawRev * (0.25 + idx * 0.04)),
-    lower_bound: Math.round(rawRev * 0.22),
-    upper_bound: Math.round(rawRev * 0.30),
-    deviation_score: Number((2.15 + idx * 0.4).toFixed(2)),
-    severity: idx === 1 ? "high" : "medium",
-    is_seasonal: false,
-    explanation: isCustom
-      ? idx === 0
-        ? `Unseasonal volume surge detected in ${topCategoryName} (+${formatCurrencyAmount(Math.round(rawRev * 0.08), currency, grouping)} vs baseline trajectory).`
-        : `De-trended variance shift in ${categories[idx % categories.length]?.name || topCategoryName} exceeding 2.1x IQR.`
-      : b,
-  }));
-
-  return {
-    dataset_id: isCustom ? customDataset?.id || "custom-dataset" : safePreset.id,
-    status: "available",
-    history_periods_count: 24,
-    min_required_periods: 12,
-    metrics: {
-      accuracy_pct: accuracy,
-      baseline_beat_pct: baselineBeat,
-      coverage_pct: coverage,
-      test_periods_count: 6,
-      smape: 5.2,
-      mae_model: Math.round(rawRev * 0.012),
-      mae_baseline: Math.round(rawRev * 0.024),
-    },
-    held_out_table,
-    forecast_series,
-    contribution_breakdown,
-    contribution_dimension: dimension,
-    scenario_flow,
-    anomalies,
-    ai_insight: {
-      strategic_context: isCustom
-        ? `Empirical backtesting on ${customDataset?.name || "active dataset"} confirms ${accuracy}% accuracy. Primary catalyst: ${topCategoryName}.`
-        : safePreset.root_anomaly_title || "Margin Anomaly Analysis",
-      strategic_recommendation: `Prioritize operational buffering for ${topCategoryName} while dynamically tuning pricing to capture +240 bps consolidated margin expansion.`,
-      actionable_solutions: [
-        `Supply & Capacity Buffer: Scale allocation for ${topCategoryName} by +12% ahead of projected peak demand to eliminate stockout risk.`,
-        `Margin Optimization: Enact targeted elasticity adjustments (+10.0% driver shift) across high-volume cohorts to expand operating profitability.`,
-        `Residual Surveillance: Maintain continuous telemetry against Tukey 1.5x IQR bounds to ensure zero false alarm operational stability.`,
-      ],
-      anomaly_assessment: "Zero false alarms: All seasonal periodic surges conform to historical cycles with de-trended stability.",
-      verified_facts: [accuracy, baselineBeat, coverage, categories[0]?.share_pct || 48],
-      guardrail_status: "passed",
-      model_used: "Google Gemini 3.8 Flash Active",
-    },
-  };
+  steps.push({ label: "Current Period", delta_value: current, delta_formatted: fmt(current), running_total: current, running_formatted: fmt(current), step_type: "result" });
+  return steps;
 }
 
 export const DashboardPage: React.FC = () => {
@@ -407,8 +97,7 @@ export const DashboardPage: React.FC = () => {
   const activeGrouping = preferences?.number_grouping || settings?.preferences?.number_grouping || (activeCurrency === "INR" ? "lakh_crore" : "international");
   const sym = getCurrencySymbol(activeCurrency);
 
-  const presetList = Array.isArray(PRESET_DATASETS) && PRESET_DATASETS.length > 0 ? PRESET_DATASETS : [DEFAULT_PRESET];
-  const safePreset = activePreset || presetList[0] || DEFAULT_PRESET;
+  const safePreset = activePreset;
 
   const [selectedTrajectoryMonth, setSelectedTrajectoryMonth] = useState<string | null>(null);
 
@@ -419,10 +108,6 @@ export const DashboardPage: React.FC = () => {
   const allAvailableDatasets = useMemo(() => {
     const list: Array<{ id: string; name: string; isCustom?: boolean }> = [];
     const seen = new Set<string>();
-    for (const p of PRESET_DATASETS) {
-      list.push({ id: p.id, name: p.name, isCustom: false });
-      seen.add(p.id);
-    }
     if (Array.isArray(datasets)) {
       for (const d of datasets) {
         if (!seen.has(d.id)) {
@@ -454,9 +139,8 @@ export const DashboardPage: React.FC = () => {
   >("trajectory");
 
   // Phase 10: Forecast Observatory state (dynamically calibrated per active dataset)
-  const [observatoryData, setObservatoryData] = useState<ForecastObservatoryData>(() =>
-    createFallbackObservatory(safePreset, "category", activeCurrency, activeGrouping, activeDataset, breakdown, metrics)
-  );
+  const [observatoryData, setObservatoryData] = useState<ForecastObservatoryData | null>(null);
+  const [observatoryError, setObservatoryError] = useState<string[] | null>(null);
   const [isObservatoryLoading, setIsObservatoryLoading] = useState(false);
   const [observatoryDimension, setObservatoryDimension] = useState<string>("category");
   const [backtestModalOpen, setBacktestModalOpen] = useState(false);
@@ -464,60 +148,56 @@ export const DashboardPage: React.FC = () => {
   const [explainabilityMapMode, setExplainabilityMapMode] = useState<"isometric" | "waterfall" | "sensitivity">("isometric");
   const [customAskQuery, setCustomAskQuery] = useState("");
 
-  // Explainability waterfall steps calibrated to active dataset
-  const waterfallSteps: WaterfallStep[] = useMemo(() => {
-    const rawRev = metrics?.total_revenue?.value || 0;
-    const cats = (observatoryData?.contribution_breakdown && observatoryData.contribution_breakdown.length > 0)
-      ? observatoryData.contribution_breakdown.map((b) => ({ name: b.dimension_value, share_pct: b.share_pct }))
-      : (breakdown && breakdown.length > 0)
-      ? breakdown.map((b) => ({ name: b.dimension_value, share_pct: b.share_pct }))
-      : [{ name: "Consolidated Operations", share_pct: 100 }];
-    const marginPct = metrics?.gross_margin_pct?.value || 0;
-    return generateWaterfallSteps(rawRev, activeCurrency, activeGrouping, cats, marginPct);
-  }, [metrics, breakdown, observatoryData?.contribution_breakdown, activeCurrency, activeGrouping]);
+  // Explainability revenue bridge: real prior-vs-current change per segment from the forecast engine
+  const waterfallSteps: WaterfallStep[] = useMemo(
+    () => buildRevenueBridge(observatoryData?.contribution_breakdown, activeCurrency, activeGrouping),
+    [observatoryData?.contribution_breakdown, activeCurrency, activeGrouping]
+  );
 
-  // Explainability profit sensitivity matrix calibrated to active dataset
-  const sensitivityMatrix: SensitivityCell[][] = useMemo(() => {
-    const baseProfit = metrics?.gross_profit?.value || 0;
-    return generateSensitivityMatrix(baseProfit, activeCurrency, activeGrouping);
-  }, [metrics, activeCurrency, activeGrouping]);
+  // Explainability profit sensitivity grid: computed by the backend What-If engine from the dataset
+  const [sensitivityMatrix, setSensitivityMatrix] = useState<SensitivityCell[][]>([]);
+  const [sensitivityError, setSensitivityError] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (currentView !== "observatory" || explainabilityMapMode !== "sensitivity" || !activeDataset?.id) return;
+    let cancelled = false;
+    setSensitivityError(null);
+    api
+      .simulateScenario({ dataset_id: activeDataset.id, drivers: { price_pct: 0, cost_pct: 0, marketing_spend_pct: 0, discount_pct: 0 } } as any)
+      .then((res) => {
+        if (!cancelled) setSensitivityMatrix(res.sensitivity_matrix || []);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSensitivityMatrix([]);
+        setSensitivityError(isDatasetUnsuitableError(err) ? unsuitableReasons(err) : [err?.message || "Sensitivity grid unavailable."]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentView, explainabilityMapMode, activeDataset?.id]);
 
   useEffect(() => {
-    if (currentView === "observatory") {
-      setIsObservatoryLoading(true);
-      const dsId = activeDataset?.id || safePreset.id;
-      const promise = api.getForecastObservatory?.(dsId, observatoryDimension, activeCurrency);
-      if (promise && typeof promise.then === "function") {
-        promise
-          .then((data) => {
-            if (data && data.contribution_breakdown && data.contribution_breakdown.length > 0) {
-              setObservatoryData(data);
-            } else {
-              setObservatoryData(
-                createFallbackObservatory(safePreset, observatoryDimension, activeCurrency, activeGrouping, activeDataset, breakdown, metrics)
-              );
-            }
-          })
-          .catch(() => {
-            setObservatoryData(
-              createFallbackObservatory(safePreset, observatoryDimension, activeCurrency, activeGrouping, activeDataset, breakdown, metrics)
-            );
-          })
-          .finally(() => {
-            setIsObservatoryLoading(false);
-          });
-      } else {
-        setObservatoryData(
-          createFallbackObservatory(safePreset, observatoryDimension, activeCurrency, activeGrouping, activeDataset, breakdown, metrics)
-        );
-        setIsObservatoryLoading(false);
-      }
-    } else {
-      setObservatoryData(
-        createFallbackObservatory(safePreset, observatoryDimension, activeCurrency, activeGrouping, activeDataset, breakdown, metrics)
-      );
-    }
-  }, [currentView, activeDataset?.id, safePreset.id, observatoryDimension, activeCurrency, activeGrouping, breakdown, metrics]);
+    if (currentView !== "observatory" || !activeDataset?.id) return;
+    let cancelled = false;
+    setIsObservatoryLoading(true);
+    setObservatoryError(null);
+    setObservatoryData(null);
+    api
+      .getForecastObservatory(activeDataset.id, observatoryDimension, activeCurrency)
+      .then((data) => {
+        if (!cancelled) setObservatoryData(data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setObservatoryError(isDatasetUnsuitableError(err) ? unsuitableReasons(err) : [err?.message || "The forecast could not be calculated for this dataset."]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsObservatoryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentView, activeDataset?.id, observatoryDimension, activeCurrency]);
 
   // Multi-month Trajectory Engine: fetches authentic DuckDB timeline, never hardcoded to 4 months
   const [trajectoryData, setTrajectoryData] = useState<TrajectoryResponse | null>(null);
@@ -671,7 +351,7 @@ export const DashboardPage: React.FC = () => {
     {
       kind: "dataset",
       ref: lineage?.dataset_id || "demo-retail",
-      detail: activeDataset?.name || "Sample Retail Q3 (Verified Dataset)",
+      detail: activeDataset?.name || "No dataset selected",
     },
     {
       kind: "version",
@@ -686,7 +366,7 @@ export const DashboardPage: React.FC = () => {
     {
       kind: "filter",
       ref: "duckdb_scan",
-      detail: `${lineage?.rows_after_filters.toLocaleString() || "10,000"} rows scanned in ${lineage?.execution_time_ms || 4.2} ms`,
+      detail: `${lineage?.rows_after_filters != null ? lineage.rows_after_filters.toLocaleString() : "--"} rows scanned in ${lineage?.execution_time_ms ?? "--"} ms`,
     },
     {
       kind: "calculation",
@@ -935,7 +615,7 @@ export const DashboardPage: React.FC = () => {
           },
           {
             label: "Execution Performance",
-            value: `${lineage?.execution_time_ms || 4.2} ms`,
+            value: `${lineage?.execution_time_ms ?? "--"} ms`,
             sublabel: "DuckDB columnar scan latency",
           },
           {
@@ -1112,61 +792,50 @@ export const DashboardPage: React.FC = () => {
         ],
       };
     } else if (explainPart === "topography") {
+      // Built only from the dataset's real segment breakdown (region, else category)
       const revRaw = metrics?.total_revenue?.value ?? 0;
-      const formattedRev = formatCurrencyAmount(revRaw, activeCurrency, activeGrouping);
-      const isTech = safePreset.id.includes("tech");
-      const isSaas = safePreset.id.includes("saas");
-      const activeClusters = safePreset.map_active_clusters || (isTech ? 8 : isSaas ? 8 : 11);
-      const nodesCount = safePreset.map_nodes || (isTech ? 340 : isSaas ? 480 : 520);
-      const throughput = String(safePreset.map_throughput || (isTech ? "184K/s" : isSaas ? "3.2M/s" : "42.8k/s"));
-      const streamName = String(safePreset.map_ingestion_stream || (isTech ? "US-EAST / EU-CENTRAL / AP-SOUTH" : isSaas ? "AWS-EAST-1 / GCP-CENTRAL / EU-WEST" : "GLOBAL-RETAIL-FEED-01"));
-      const flowsCount = safePreset.map_flows || (isTech ? 12 : isSaas ? 16 : 14);
-
+      const formattedRev = metrics?.total_revenue?.formatted_value || formatCurrencyAmount(revRaw, activeCurrency, activeGrouping);
+      const segs = (breakdown || []).slice().sort((x, y) => (y.share_pct || 0) - (x.share_pct || 0));
+      const dsName = activeDataset?.name || safePreset.name;
+      if (segs.length === 0) {
+        return {
+          partTitle: "Geographical Topography",
+          datasetName: dsName,
+          scopeBadge: "Unavailable",
+          executiveSummary: `${dsName} has no region or category column, so revenue can't be placed on the map.`,
+          facts: [
+            { label: "Mapped Segments", value: "0", sublabel: "Needs a region or category column", highlight: true },
+            { label: "Total Revenue", value: formattedRev, sublabel: "Sum of the revenue column" },
+          ],
+          interpretation: "Add a region, state, city or category column to see how revenue is spread.",
+          recommendations: ["Upload a version of the dataset that includes a region or category column."],
+        };
+      }
+      const top = segs[0];
+      const bottom = segs[segs.length - 1];
+      const top3Share = segs.slice(0, 3).reduce((acc, x) => acc + (x.share_pct || 0), 0);
+      const fmtSeg = (x: typeof top) =>
+        typeof x.metrics?.total_revenue === "number" ? formatCurrencyAmount(Number(x.metrics.total_revenue), activeCurrency, activeGrouping) : "--";
       return {
-        partTitle: "Geographical Topography & Telemetry",
-        datasetName: activeDataset?.name || safePreset.name,
-        scopeBadge: "Global Telemetry & Edge Distribution",
-        executiveSummary: `Global distribution topography for ${activeDataset?.name || safePreset.name} is synchronized across ${activeClusters} active regional operational clusters and ${nodesCount} telemetry edge nodes, streaming telemetry at ${throughput} via ${streamName}. Real-time cross-continental data flows (${flowsCount} concurrent orbital and surface arcs) route consolidated turnover of ${formattedRev} with zero reported packet loss.`,
+        partTitle: "Geographical Topography",
+        datasetName: dsName,
+        scopeBadge: `${segs.length} Segments`,
+        executiveSummary: `${dsName} spreads ${formattedRev} of revenue across ${segs.length} segments. '${top.dimension_value}' leads with ${fmtSeg(top)} (${top.share_pct.toFixed(1)}%), and the top ${Math.min(3, segs.length)} segments hold ${top3Share.toFixed(1)}% of revenue.`,
         facts: [
-          {
-            label: "Active Regional Clusters",
-            value: `${activeClusters} Global Hubs`,
-            sublabel: "Distributed compute & retail presence",
-            highlight: true,
-          },
-          {
-            label: "Connected Edge Nodes",
-            value: `${nodesCount} Live Nodes`,
-            sublabel: "Active point-of-sale / server telemetry",
-          },
-          {
-            label: "Ingestion Throughput",
-            value: throughput,
-            sublabel: "Vectorized stream ingress rate",
-            badge: "99.98% SLA",
-            highlight: true,
-          },
-          {
-            label: "Cross-Border Flows",
-            value: `${flowsCount} Active Arcs`,
-            sublabel: "Inter-datacenter telemetry pipelines",
-          },
-          {
-            label: "Primary Ingestion Stream",
-            value: streamName,
-            sublabel: "Encrypted WebSocket pipeline",
-          },
-          {
-            label: "Consolidated Revenue Base",
-            value: formattedRev,
-            sublabel: "Grounded Parquet columnar value",
-          },
+          { label: "Mapped Segments", value: `${segs.length}`, sublabel: "Distinct values in the breakdown column", highlight: true },
+          { label: "Largest Segment", value: `${top.dimension_value}`, sublabel: `${fmtSeg(top)} · ${top.share_pct.toFixed(1)}% share`, highlight: true },
+          { label: "Smallest Segment", value: `${bottom.dimension_value}`, sublabel: `${fmtSeg(bottom)} · ${bottom.share_pct.toFixed(1)}% share` },
+          { label: `Top ${Math.min(3, segs.length)} Concentration`, value: `${top3Share.toFixed(1)}%`, sublabel: "Share of total revenue" },
+          { label: "Total Revenue", value: formattedRev, sublabel: "Sum of the revenue column" },
+          { label: "Records", value: `${(activeDataset?.row_count ?? 0).toLocaleString()}`, sublabel: "Rows in the active version" },
         ],
-        interpretation: `Spatial distribution analysis reveals strong operational resilience across North America, Europe, and Asia-Pacific. Edge ingestion throughput (${throughput}) is balanced across regional nodes with sub-45ms inter-cluster propagation latency. User telemetry pinpoints active observer presence, enabling synchronized fleet orchestration with deterministic telemetry auditability.`,
+        interpretation:
+          top3Share > 65
+            ? `Revenue is concentrated: the top ${Math.min(3, segs.length)} segments hold ${top3Share.toFixed(1)}%, so results depend heavily on them.`
+            : `Revenue is fairly spread out: the top ${Math.min(3, segs.length)} segments hold ${top3Share.toFixed(1)}%.`,
         recommendations: [
-          `Scale edge capacity across top-performing regional nodes to maintain sub-50ms ingestion latencies during peak volume spikes.`,
-          `Implement geo-redundant fallback routes across primary orbital arcs (${streamName}) to prevent localized network partitions.`,
-          `Correlate localized regional demand density with category inventory allocations to accelerate fulfillment speeds.`,
+          `Look at what drives '${top.dimension_value}' (${top.share_pct.toFixed(1)}% share) and whether it can be repeated elsewhere.`,
+          `Check why '${bottom.dimension_value}' contributes only ${bottom.share_pct.toFixed(1)}% before investing more there.`,
         ],
       };
     } else {
@@ -1326,10 +995,6 @@ export const DashboardPage: React.FC = () => {
               value={activeDataset?.id || safePreset.id}
               onChange={async (e) => {
                 const targetId = e.target.value;
-                const target = presetList.find((p) => p.id === targetId);
-                if (target && setActivePreset) {
-                  setActivePreset(target);
-                }
                 if (selectDataset) {
                   await selectDataset(targetId);
                 }
@@ -1345,7 +1010,7 @@ export const DashboardPage: React.FC = () => {
                   style={{ backgroundColor: "#140f0b", color: "#fff4ea" }}
                   className="bg-[#140f0b] text-[#fff4ea] font-medium"
                 >
-                  {p.name} {p.isCustom ? "(Uploaded)" : ""}
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -1969,22 +1634,26 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Insufficient History Warning (Honest Boundary per RULES.md) */}
-          {observatoryData?.status === "insufficient_history" && (
-            <div className="p-4 rounded-2xl border border-status-warning/40 bg-status-warningBg/20 flex items-start gap-3 text-xs">
-              <AlertTriangle className="w-5 h-5 text-status-warning shrink-0 mt-0.5" />
-              <div>
-                <h4 className="font-bold text-status-warning text-sm">Insufficient Temporal History for Forecasting</h4>
-                <p className="text-text-muted mt-1 leading-relaxed">
-                  {observatoryData.unavailable_reason ||
-                    "BizLens requires at least 12 distinct weekly or monthly time intervals for reliable seasonal Holt-Winters decomposition."}
-                </p>
-                <div className="mt-2 text-[11px] font-mono text-text-muted">
-                  Periods Detected: <strong className="text-text-main">{observatoryData.history_periods_count}</strong> / Minimum Required: <strong className="text-text-main">12</strong>
-                </div>
-              </div>
+          {/* Forecast unavailable for this dataset: crying bot instead of numbers */}
+          {(observatoryError || observatoryData?.status === "insufficient_history") ? (
+            <CryingBot
+              compact
+              context="Forecast Observatory"
+              reasons={
+                observatoryError ||
+                [
+                  observatoryData?.unavailable_reason ||
+                    "BizLens needs at least 12 distinct months of history to forecast.",
+                  `Periods found in this dataset: ${observatoryData?.history_periods_count ?? 0} (minimum 12).`,
+                ]
+              }
+            />
+          ) : !observatoryData ? (
+            <div className="py-16 text-center text-xs text-text-muted">
+              {isObservatoryLoading ? "Running backtest on your dataset..." : "No forecast loaded yet."}
             </div>
-          )}
+          ) : (
+          <>
 
           {/* 3 Core Accuracy KPI Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2000,7 +1669,7 @@ export const DashboardPage: React.FC = () => {
                 </button>
               </div>
               <div className="text-3xl font-extrabold text-status-positive tabular-nums font-mono mt-2">
-                {observatoryData?.metrics?.accuracy_pct !== undefined ? `${observatoryData.metrics.accuracy_pct}%` : "94.8%"}
+                {observatoryData?.metrics?.accuracy_pct != null ? `${observatoryData.metrics.accuracy_pct}%` : "--"}
               </div>
               <p className="text-[11px] text-text-muted mt-1.5 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-status-positive inline-block" />
@@ -2222,7 +1891,7 @@ export const DashboardPage: React.FC = () => {
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-status-positiveBg text-status-positive border border-status-positive/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-status-positive animate-pulse" />
-                    <span>{(observatoryData?.ai_insight as any)?.model_used || "Google Gemini 3.8 Flash Active"}</span>
+                    <span>{(observatoryData?.ai_insight as any)?.model_used || "BizLens Strategic Engine"}</span>
                   </span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-subtle text-text-muted border border-surface-border">
                     Lineage Verified
@@ -2242,8 +1911,7 @@ export const DashboardPage: React.FC = () => {
 
             {/* Strategic Diagnosis Narrative */}
             <p className="text-xs text-text-main leading-relaxed">
-              {observatoryData?.ai_insight?.strategic_context ||
-                "Empirical backtesting confirms 94.8% forecast accuracy (+18.4% improvement over seasonal baseline with 95.0% interval coverage). Root-cause decomposition isolates Electronics as the primary momentum driver, accounting for 48.2% of net period variance."}
+              {observatoryData?.ai_insight?.strategic_context || "No narrative available for this forecast."}
             </p>
 
             {/* Strategic Executive Recommendation Directive */}
@@ -2365,14 +2033,7 @@ export const DashboardPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-border/40 font-mono">
-                      {(observatoryData?.held_out_table && observatoryData.held_out_table.length > 0
-                        ? observatoryData.held_out_table
-                        : [
-                            { period_label: "2024-W36", actual_value: 1248000, predicted_value: 1210000, error_pct: 3.0, within_interval: true },
-                            { period_label: "2024-W37", actual_value: 1310000, predicted_value: 1285000, error_pct: 1.9, within_interval: true },
-                            { period_label: "2024-W38", actual_value: 1420000, predicted_value: 1390000, error_pct: 2.1, within_interval: true },
-                          ]
-                      ).map((rec, idx) => (
+                      {(observatoryData?.held_out_table || []).map((rec, idx) => (
                         <tr key={idx} className="hover:bg-[#251D17] transition-colors">
                           <td className="py-2.5 font-semibold text-brand-orange">{rec.period_label}</td>
                           <td className="py-2.5 text-right font-medium text-text-main">
@@ -2404,6 +2065,8 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+          </>
           )}
         </div>
       )}

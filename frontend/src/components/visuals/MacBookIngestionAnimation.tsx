@@ -62,8 +62,8 @@ const INGESTION_STAGES = [
 
 export const MacBookIngestionAnimation: React.FC<MacBookIngestionAnimationProps> = ({
   datasetName,
-  rowCount = 10000,
-  colCount = 12,
+  rowCount = 0,
+  colCount = 0,
   fileName,
   onComplete,
   onCancel,

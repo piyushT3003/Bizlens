@@ -57,7 +57,7 @@ def test_get_settings(client: TestClient):
 def test_update_settings_preferences(client: TestClient):
     """Verify PUT /api/v1/settings persists user modifications and recalculates completion."""
     payload = {
-        "display_name": "Piyush Toddale",
+        "display_name": "Piyush Tandale",
         "currency": "USD",
         "number_grouping": "international",
         "fiscal_year_start_month": 1,
@@ -71,7 +71,7 @@ def test_update_settings_preferences(client: TestClient):
     assert res.status_code == 200
     data = res.json()
 
-    assert data["profile"]["display_name"] == "Piyush Toddale"
+    assert data["profile"]["display_name"] == "Piyush Tandale"
     assert data["preferences"]["currency"] == "USD"
     assert data["preferences"]["number_grouping"] == "international"
     assert data["preferences"]["fiscal_year_start_month"] == 1

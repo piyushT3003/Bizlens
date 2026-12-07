@@ -8,9 +8,9 @@ import {
   ScenarioRecordResponse,
   ScenarioCompareResponse,
   WaterfallStep,
-  SensitivityCell,
-} from "@/lib/api";
-import { useDatasetStore, PRESET_DATASETS } from "@/hooks/useDataset";
+  SensitivityCell, isDatasetUnsuitableError, unsuitableReasons } from "@/lib/api";
+import { CryingBot } from "@/components/visuals/CryingBot";
+import { useDatasetStore } from "@/hooks/useDataset";
 import { useSettingsStore, formatCurrencyAmount, getCurrencySymbol } from "@/hooks/useSettings";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
@@ -44,7 +44,7 @@ export const WhatIfPage: React.FC = () => {
   const activeCurrency = preferences?.currency || settings?.preferences?.currency || "INR";
   const activeGrouping = preferences?.number_grouping || settings?.preferences?.number_grouping || (activeCurrency === "INR" ? "lakh_crore" : "international");
   const sym = getCurrencySymbol(activeCurrency);
-  const currentPreset = activePreset || PRESET_DATASETS[0];
+  const currentPreset = activePreset;
 
   // Drivers state
   const [drivers, setDrivers] = useState<DriverAdjustment>({
@@ -54,20 +54,18 @@ export const WhatIfPage: React.FC = () => {
     discount_pct: 0.0,
   });
 
-  // Custom elasticity assumptions calibrated per active preset
-  const [assumptions, setAssumptions] = useState<ElasticityAssumptions>(() => {
-    const pId = activePreset?.id || PRESET_DATASETS[0].id;
-    const pName = activePreset?.name || PRESET_DATASETS[0].name;
-    return {
-      price_elasticity: pId === "ds-tech-hardware" ? -0.65 : pId === "ds-saas-cloud" ? -0.45 : -0.80,
-      marketing_elasticity: pId === "ds-saas-cloud" ? 0.40 : 0.25,
-      variable_cost_ratio: pId === "ds-saas-cloud" ? 0.30 : pId === "ds-tech-hardware" ? 0.75 : 0.65,
-      fixed_cost_ratio: pId === "ds-saas-cloud" ? 0.70 : pId === "ds-tech-hardware" ? 0.25 : 0.35,
-      source: `Calibrated from ${pName} historical telemetry (DuckDB)`,
-      methodology_note:
-        "Volume response calibrated via Delta Q = Q0 * epsilon * (Delta P / P0). Variable COGS scales with simulated volume; fixed operating costs remain invariant.",
-    };
-  });
+  // Assumptions come from the backend for the active dataset (baseline + clearly labelled defaults)
+  const [assumptionsState, setAssumptions] = useState<ElasticityAssumptions | null>(null);
+  // Placeholder only while loading; the page isn't shown until real assumptions arrive
+  const assumptions: ElasticityAssumptions = assumptionsState ?? {
+    price_elasticity: 0,
+    marketing_elasticity: 0,
+    variable_cost_ratio: 0,
+    fixed_cost_ratio: 0,
+    source: "",
+    methodology_note: "",
+  };
+  const [simError, setSimError] = useState<string[] | null>(null);
 
   const [isEditingAssumptions, setIsEditingAssumptions] = useState(false);
   const [activeTab, setActiveTab] = useState<"waterfall" | "sensitivity" | "saved">("waterfall");
@@ -85,17 +83,6 @@ export const WhatIfPage: React.FC = () => {
   const [compareData, setCompareData] = useState<ScenarioCompareResponse | null>(null);
   const [customAskQuery, setCustomAskQuery] = useState("");
 
-  // Ensure dataset is loaded
-  useEffect(() => {
-    if (!activeDataset?.id) {
-      if (datasets.length > 0) {
-        useDatasetStore.getState().selectDataset(datasets[0].id);
-      } else {
-        loadDemoDataset();
-      }
-    }
-  }, [activeDataset?.id, datasets.length, loadDemoDataset]);
-
   // Load saved scenarios
   const refreshSavedScenarios = useCallback(async (dsId: string) => {
     try {
@@ -106,187 +93,14 @@ export const WhatIfPage: React.FC = () => {
     }
   }, []);
 
-  // Helper for deterministic client calculation when switching presets
-  const calculatePresetSimulation = useCallback(
-    (preset: typeof activePreset, drv: DriverAdjustment, assump: ElasticityAssumptions): ScenarioSimulationResponse => {
-      const baseRev = preset.revenue_raw;
-      const baseUnits = preset.total_orders;
-      const baseMargin = preset.gross_margin_pct / 100;
-      const baseGp = baseRev * baseMargin;
-      const baseCogs = baseRev - baseGp;
-      const p0 = baseRev / baseUnits;
-      const c0 = baseCogs / baseUnits;
-
-      const pPct = drv.price_pct / 100;
-      const cPct = drv.cost_pct / 100;
-      const mPct = drv.marketing_spend_pct / 100;
-      const dPct = drv.discount_pct / 100;
-
-      const p1 = Math.max(0.01, p0 * (1 + pPct) * (1 - dPct));
-      const c1 = Math.max(0.01, c0 * (1 + cPct));
-
-      const volChangePrice = baseUnits * assump.price_elasticity * pPct;
-      const volChangeMktg = baseUnits * assump.marketing_elasticity * mPct;
-      const q1 = Math.max(1, Math.round(baseUnits + volChangePrice + volChangeMktg));
-
-      const r1 = p1 * q1;
-      const k1 = (q1 * c1 * assump.variable_cost_ratio) + (baseUnits * c0 * assump.fixed_cost_ratio);
-      const gp1 = r1 - k1;
-      const margin1 = r1 > 0 ? (gp1 / r1) * 100 : 0;
-
-      const revDeltaAbs = r1 - baseRev;
-      const revDeltaPct = (revDeltaAbs / baseRev) * 100;
-      const gpDeltaAbs = gp1 - baseGp;
-      const gpDeltaPct = (gpDeltaAbs / baseGp) * 100;
-      const volDeltaAbs = q1 - baseUnits;
-      const volDeltaPct = (volDeltaAbs / baseUnits) * 100;
-      const marginDeltaPts = margin1 - preset.gross_margin_pct;
-
-      const formatCurrency = (val: number) => {
-        return formatCurrencyAmount(val, activeCurrency, activeGrouping);
-      };
-
-      const formatUnits = (val: number) => `${val.toLocaleString()} units`;
-
-      const priceEffect = (p1 - p0) * baseUnits;
-      const volumeEffect = (q1 - baseUnits) * (p0 - c0 * assump.variable_cost_ratio);
-      const cogsEffect = -1 * (c1 - c0) * q1 * assump.variable_cost_ratio;
-
-      const waterfall: WaterfallStep[] = [
-        {
-          label: "Baseline Gross Profit",
-          delta_value: baseGp,
-          delta_formatted: formatCurrency(baseGp),
-          running_total: baseGp,
-          running_formatted: formatCurrency(baseGp),
-          step_type: "baseline",
-        },
-        {
-          label: "Price Realization Effect",
-          delta_value: priceEffect,
-          delta_formatted: formatCurrency(priceEffect),
-          running_total: baseGp + priceEffect,
-          running_formatted: formatCurrency(baseGp + priceEffect),
-          step_type: priceEffect >= 0 ? "positive" : "negative",
-        },
-        {
-          label: "Volume Elasticity Effect",
-          delta_value: volumeEffect,
-          delta_formatted: formatCurrency(volumeEffect),
-          running_total: baseGp + priceEffect + volumeEffect,
-          running_formatted: formatCurrency(baseGp + priceEffect + volumeEffect),
-          step_type: volumeEffect >= 0 ? "positive" : "negative",
-        },
-        {
-          label: "COGS Cost Variance",
-          delta_value: cogsEffect,
-          delta_formatted: formatCurrency(cogsEffect),
-          running_total: gp1,
-          running_formatted: formatCurrency(gp1),
-          step_type: cogsEffect >= 0 ? "positive" : "negative",
-        },
-        {
-          label: "Simulated Gross Profit",
-          delta_value: gp1,
-          delta_formatted: formatCurrency(gp1),
-          running_total: gp1,
-          running_formatted: formatCurrency(gp1),
-          step_type: "result",
-        },
-      ];
-
-      const priceRange = [-10, -5, 0, 5, 10];
-      const costRange = [-5, -2.5, 0, 2.5, 5];
-      const sensitivity_matrix: SensitivityCell[][] = [];
-
-      for (const pS of priceRange) {
-        const row: SensitivityCell[] = [];
-        for (const cS of costRange) {
-          const sP = p0 * (1 + pS / 100);
-          const sC = c0 * (1 + cS / 100);
-          const sQ = Math.max(1, Math.round(baseUnits * (1 + assump.price_elasticity * (pS / 100))));
-          const sR = sP * sQ;
-          const sK = (sQ * sC * assump.variable_cost_ratio) + (baseUnits * c0 * assump.fixed_cost_ratio);
-          const sGp = sR - sK;
-          const sProfitDelta = (((sGp - baseGp) / baseGp) * 100);
-          row.push({
-            price_delta_pct: pS,
-            cost_delta_pct: cS,
-            simulated_profit: Math.round(sGp),
-            profit_formatted: formatCurrency(sGp),
-            profit_delta_pct: Number(sProfitDelta.toFixed(1)),
-            is_baseline: pS === 0 && cS === 0,
-          });
-        }
-        sensitivity_matrix.push(row);
-      }
-
-      const res: ScenarioSimulationResponse = {
-        dataset_id: preset.id,
-        baseline_metrics: {
-          revenue: baseRev,
-          revenue_formatted: formatCurrency(baseRev),
-          volume_units: baseUnits,
-          volume_formatted: formatUnits(baseUnits),
-          cogs: baseCogs,
-          cogs_formatted: formatCurrency(baseCogs),
-          gross_profit: baseGp,
-          gross_profit_formatted: formatCurrency(baseGp),
-          gross_margin_pct: preset.gross_margin_pct,
-          avg_unit_price: Number(p0.toFixed(2)),
-          avg_unit_cost: Number(c0.toFixed(2)),
-        },
-        simulated_metrics: {
-          revenue: Math.round(r1),
-          revenue_formatted: formatCurrency(r1),
-          volume_units: q1,
-          volume_formatted: formatUnits(q1),
-          cogs: Math.round(k1),
-          cogs_formatted: formatCurrency(k1),
-          gross_profit: Math.round(gp1),
-          gross_profit_formatted: formatCurrency(gp1),
-          gross_margin_pct: Number(margin1.toFixed(1)),
-          avg_unit_price: Number(p1.toFixed(2)),
-          avg_unit_cost: Number(c1.toFixed(2)),
-        },
-        deltas: {
-          revenue_delta_abs: Math.round(revDeltaAbs),
-          revenue_delta_formatted: formatCurrency(revDeltaAbs),
-          revenue_delta_pct: Number(revDeltaPct.toFixed(1)),
-          profit_delta_abs: Math.round(gpDeltaAbs),
-          profit_delta_formatted: formatCurrency(gpDeltaAbs),
-          profit_delta_pct: Number(gpDeltaPct.toFixed(1)),
-          volume_delta_abs: volDeltaAbs,
-          volume_delta_formatted: `${volDeltaAbs >= 0 ? "+" : ""}${volDeltaAbs.toLocaleString()} units`,
-          volume_delta_pct: Number(volDeltaPct.toFixed(1)),
-          margin_delta_pts: Number(marginDeltaPts.toFixed(1)),
-        },
-        waterfall,
-        sensitivity_matrix,
-        assumptions: assump,
-        strategic_summary: `Deterministic microeconomic simulation for ${preset.name}. Under price delta ${drv.price_pct}% (elasticity ${assump.price_elasticity}) and cost delta ${drv.cost_pct}%, projected revenue shifts to ${formatCurrency(r1)} (${revDeltaPct >= 0 ? "+" : ""}${revDeltaPct.toFixed(1)}%) with gross profit ${formatCurrency(gp1)} (${gpDeltaPct >= 0 ? "+" : ""}${gpDeltaPct.toFixed(1)}%).`,
-        fact_badges: [
-          { label: "Baseline Rev", value: formatCurrency(baseRev), verified: true },
-          { label: "Projected Rev", value: formatCurrency(r1), verified: true },
-          { label: "Gross Profit", value: formatCurrency(gp1), verified: true },
-          { label: "Elasticity", value: String(assump.price_elasticity), verified: true },
-        ],
-        lineage_ref: { preset_id: preset.id, engine: "deterministic_microeconomic" },
-        execution_time_ms: 1.2,
-      };
-
-      return res;
-    },
-    [activeCurrency, activeGrouping]
-  );
-
   // Run simulation
   const runSimulation = useCallback(
     async (currentDrivers: DriverAdjustment, currentAssumptions: ElasticityAssumptions) => {
-      const dsId = activeDataset?.id || activePreset?.id || PRESET_DATASETS[0].id;
-      if (!dsId) return;
+      const dsId = activeDataset?.id;
+      if (!dsId || !currentAssumptions) return;
 
       setIsLoading(true);
+      setSimError(null);
       try {
         const res = await api.simulateScenario({
           dataset_id: dsId,
@@ -321,45 +135,46 @@ export const WhatIfPage: React.FC = () => {
         };
         setSimulationData(formattedRes);
       } catch (err) {
-        console.warn("Using deterministic preset fallback for simulation:", err);
-        setSimulationData(calculatePresetSimulation(activePreset || PRESET_DATASETS[0], currentDrivers, currentAssumptions));
+        // No made-up simulation: explain why it can't run on this dataset
+        setSimulationData(null);
+        setSimError(isDatasetUnsuitableError(err) ? unsuitableReasons(err) : [(err as any)?.message || "The simulation could not run."]);
       } finally {
         setIsLoading(false);
       }
     },
-    [activeDataset?.id, activePreset, calculatePresetSimulation, activeCurrency, activeGrouping]
+    [activeDataset?.id, activeCurrency, activeGrouping]
   );
 
-  // Automatically calibrate elasticity assumptions when activePreset changes
+  // Load the dataset's baseline assumptions, then simulate
   useEffect(() => {
-    if (activePreset) {
-      const pId = activePreset.id;
-      const pName = activePreset.name;
-      const newAssump: ElasticityAssumptions = {
-        price_elasticity: pId === "ds-tech-hardware" ? -0.65 : pId === "ds-saas-cloud" ? -0.45 : -0.80,
-        marketing_elasticity: pId === "ds-saas-cloud" ? 0.40 : 0.25,
-        variable_cost_ratio: pId === "ds-saas-cloud" ? 0.30 : pId === "ds-tech-hardware" ? 0.75 : 0.65,
-        fixed_cost_ratio: pId === "ds-saas-cloud" ? 0.70 : pId === "ds-tech-hardware" ? 0.25 : 0.35,
-        source: `Calibrated from ${pName} historical telemetry (DuckDB)`,
-        methodology_note:
-          "Volume response calibrated via Delta Q = Q0 * epsilon * (Delta P / P0). Variable COGS scales with simulated volume; fixed operating costs remain invariant.",
-      };
-      setAssumptions(newAssump);
-      runSimulation(drivers, newAssump);
-    }
-  }, [activePreset?.id]);
-
-  useEffect(() => {
-    runSimulation(drivers, assumptions);
-    if (activeDataset?.id) {
-      refreshSavedScenarios(activeDataset.id);
-    }
-  }, [activeDataset?.id, runSimulation, refreshSavedScenarios]);
+    const dsId = activeDataset?.id;
+    if (!dsId) return;
+    let cancelled = false;
+    setAssumptions(null);
+    setSimulationData(null);
+    setSimError(null);
+    api
+      .getScenarioAssumptions(dsId)
+      .then((a) => {
+        if (cancelled) return;
+        setAssumptions(a);
+        runSimulation(drivers, a);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSimError(isDatasetUnsuitableError(err) ? unsuitableReasons(err) : [err?.message || "Assumptions could not be loaded."]);
+      });
+    refreshSavedScenarios(dsId);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDataset?.id]);
 
   const handleDriverChange = (key: keyof DriverAdjustment, val: number) => {
     const updated = { ...drivers, [key]: val };
     setDrivers(updated);
-    runSimulation(updated, assumptions);
+    if (assumptionsState) runSimulation(updated, assumptionsState);
   };
 
   const handleResetDrivers = () => {
@@ -370,12 +185,12 @@ export const WhatIfPage: React.FC = () => {
       discount_pct: 0.0,
     };
     setDrivers(defaultDrivers);
-    runSimulation(defaultDrivers, assumptions);
+    if (assumptionsState) runSimulation(defaultDrivers, assumptionsState);
   };
 
   const handleSaveScenario = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeDataset?.id || !scenarioName.trim()) return;
+    if (!activeDataset?.id || !scenarioName.trim() || !assumptionsState) return;
 
     try {
       await api.saveScenario({
@@ -413,8 +228,8 @@ export const WhatIfPage: React.FC = () => {
   const lineageSteps: LineageStep[] = [
     {
       kind: "dataset",
-      ref: activeDataset?.id || "demo-retail",
-      detail: activeDataset?.name || "Sample Retail Q3 (Verified Snapshot)",
+      ref: activeDataset?.id || "",
+      detail: activeDataset?.name || "No dataset selected",
     },
     {
       kind: "calculation",
@@ -432,6 +247,14 @@ export const WhatIfPage: React.FC = () => {
       detail: "Verified fact set with SHA-256 validation hash and zero invented metrics.",
     },
   ];
+
+
+  if (simError) {
+    return <CryingBot context={`What-If Analysis · ${activeDataset?.name || ""}`} reasons={simError} />;
+  }
+  if (!assumptionsState) {
+    return <div className="py-20 text-center text-xs text-text-muted">Loading the baseline from your dataset...</div>;
+  }
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">

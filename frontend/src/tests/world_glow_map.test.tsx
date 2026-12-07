@@ -1,58 +1,52 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { WorldGlowMap } from "../components/visuals/WorldGlowMap";
+import * as apiModule from "@/lib/api";
+
+// The map is built only from the dataset's real breakdown (no built-in sample hubs)
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return { ...actual, api: { ...actual.api, getBreakdown: vi.fn(), queryAnalytics: vi.fn(), getMetricCatalog: vi.fn(), getDatasetPeriods: vi.fn() } };
+});
+
+const breakdown = [
+  { dimension_value: "Mumbai", metrics: { total_revenue: 500000, total_orders: 120 }, share_pct: 50, rank: 1 },
+  { dimension_value: "Bengaluru", metrics: { total_revenue: 300000, total_orders: 80 }, share_pct: 30, rank: 2 },
+  { dimension_value: "Frankfurt", metrics: { total_revenue: 200000, total_orders: 40 }, share_pct: 20, rank: 3 },
+];
 
 describe("WorldGlowMap Component", () => {
+  beforeEach(() => {
+    vi.mocked(apiModule.api.getBreakdown).mockResolvedValue(breakdown as any);
+    vi.mocked(apiModule.api.queryAnalytics).mockResolvedValue({ metrics: {} } as any);
+    vi.mocked(apiModule.api.getMetricCatalog).mockResolvedValue([]);
+    vi.mocked(apiModule.api.getDatasetPeriods).mockResolvedValue({} as any);
+  });
+
   it("renders without crashing and allows clicking All Locations tab", () => {
-    render(<WorldGlowMap />);
+    render(<WorldGlowMap datasetId="test-ds" />);
     const allLocationsTab = screen.getByRole("button", { name: /all locations/i });
-    expect(allLocationsTab).toBeInTheDocument();
-
-    // Click All Locations tab
     fireEvent.click(allLocationsTab);
-
-    // Verify All Locations view rendered
     expect(screen.getByText(/All Locations in Active Dataset/i)).toBeInTheDocument();
   });
 
-  it("allows clicking connected telemetry routes smoothly without crashing", () => {
-    render(<WorldGlowMap />);
+  it("builds hubs from the dataset's real segments with their real totals", async () => {
+    render(<WorldGlowMap datasetId="test-ds" />);
+    expect((await screen.findAllByText(/Mumbai/i)).length).toBeGreaterThan(0);
 
-    // Initial selected hub is Mumbai Port Gateway
-    expect(screen.getAllByText(/Mumbai Port Gateway/i).length).toBeGreaterThan(0);
-
-    // Verify Connected Direct Telemetry Routes are present
-    const routeHeader = screen.getByText(/Connected Direct Telemetry Routes/i);
-    expect(routeHeader).toBeInTheDocument();
-
-    // Find and click on a connected route, e.g. "Bengaluru Logistics HQ"
-    const blrButton = screen.getByRole("button", { name: /Bengaluru Logistics HQ/i });
-    expect(blrButton).toBeInTheDocument();
-
-    fireEvent.mouseDown(blrButton);
-    fireEvent.click(blrButton);
-
-    // After click, the selected hub dossier should transition to Bengaluru Logistics HQ
-    expect(screen.getByText(/National Operations HQ/i)).toBeInTheDocument();
-  });
-
-  it("allows selecting a location from All Locations directory and viewing dossier", () => {
-    render(<WorldGlowMap />);
-
-    // Switch to All Locations tab
     const allLocationsTab = screen.getByRole("button", { name: /all locations/i });
     fireEvent.click(allLocationsTab);
+    expect((await screen.findAllByText(/Frankfurt/i)).length).toBeGreaterThan(0);
+    // No invented telemetry
+    expect(screen.queryByText(/99\.98% SLA/i)).not.toBeInTheDocument();
+  });
 
-    // Click on Frankfurt Hub item
-    const fraElements = screen.getAllByText(/Frankfurt Hub/i);
-    expect(fraElements.length).toBeGreaterThan(0);
-    fireEvent.click(fraElements[0]);
-
-    // Switch back to Location Dossier to verify Frankfurt is selected
-    const dossierTab = screen.getByRole("button", { name: /Location Dossier/i });
-    fireEvent.click(dossierTab);
-
-    expect(screen.getByText(/EU Cross-Dock Center/i)).toBeInTheDocument();
+  it("shows no sample hubs when the dataset has no segments", async () => {
+    vi.mocked(apiModule.api.getBreakdown).mockResolvedValue([]);
+    render(<WorldGlowMap datasetId="test-ds" />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Mumbai Port Gateway/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/North America Cloud Gateway/i)).not.toBeInTheDocument();
   });
 });

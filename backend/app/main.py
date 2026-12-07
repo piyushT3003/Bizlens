@@ -36,9 +36,21 @@ class RequestIdAndSecurityHeadersMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
         except Exception as exc:
+            # Answer with the standard error envelope here instead of re-raising: re-raising
+            # makes the server drop the connection and print a full traceback for every error.
             duration_ms = int((time.time() - start_time) * 1000)
             logger.error("unhandled_request_error", path=request.url.path, duration_ms=duration_ms, error=str(exc))
-            raise exc
+            response = JSONResponse(
+                status_code=500,
+                content=ErrorEnvelope(
+                    error=ErrorDetail(
+                        code="INTERNAL",
+                        message="An unexpected server error occurred. Please try again later.",
+                        details=None,
+                        request_id=request_id,
+                    )
+                ).model_dump(),
+            )
 
         duration_ms = int((time.time() - start_time) * 1000)
         logger.info("http_request", path=request.url.path, method=request.method, status_code=response.status_code, duration_ms=duration_ms)

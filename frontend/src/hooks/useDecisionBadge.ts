@@ -2,16 +2,16 @@ import { useState, useEffect } from "react";
 import { useDatasetStore } from "@/hooks/useDataset";
 import { api } from "@/lib/api";
 
+/** Number of open + applied findings for the active dataset (empty when unknown). */
 export function useDecisionBadge(): number | string {
-  const { activeDataset, activePreset } = useDatasetStore();
-  const [badgeCount, setBadgeCount] = useState<number | string>(
-    () => activePreset?.findings?.length || 4
-  );
+  const { activeDataset } = useDatasetStore();
+  const [badgeCount, setBadgeCount] = useState<number | string>("");
 
   useEffect(() => {
     let active = true;
-    const dsId = activeDataset?.id || activePreset?.id;
-    if (!dsId) return;
+    const dsId = activeDataset?.id;
+    setBadgeCount("");
+    if (!dsId || activeDataset?.suitability?.capabilities?.insights === false) return;
 
     api
       .getFindings(dsId)
@@ -23,16 +23,13 @@ export function useDecisionBadge(): number | string {
         }
       })
       .catch(() => {
-        if (!active) return;
-        if (activePreset?.findings?.length) {
-          setBadgeCount(activePreset.findings.length);
-        }
+        if (active) setBadgeCount("");
       });
 
     return () => {
       active = false;
     };
-  }, [activeDataset?.id, activePreset?.id]);
+  }, [activeDataset?.id, activeDataset?.suitability?.capabilities?.insights]);
 
   return badgeCount;
 }

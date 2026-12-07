@@ -40,7 +40,7 @@ export const SignupPage: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="Piyush Toddale"
+                placeholder="Piyush Tandale"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-transparent text-sm text-text-main placeholder:text-text-muted outline-none"
