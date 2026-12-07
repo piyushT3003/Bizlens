@@ -1,5 +1,5 @@
 <!-- banner -->
-<a href="https://bizlens-sand.vercel.app">
+<a href="https://bizlens-steel.vercel.app">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="./.github/assets/banner-light.svg" />
     <img src="./.github/assets/banner.svg" width="100%" alt="Project banner" />
@@ -10,6 +10,10 @@
 
 > **Turn Your Data Into Decisions.**  
 > *Analyze. Understand. Decide.*
+
+**Live demo: [bizlens-steel.vercel.app](https://bizlens-steel.vercel.app)**
+
+The demo opens with sample datasets already loaded. Files you upload there are kept only until the server restarts, so use it to try the app, not to store data.
 
 BizLens is an enterprise business intelligence and decision-support platform designed around the **Quantum Horizon** design system (warm-black surfaces, glowing orange accents, glassy cards, 3D hero objects, and a comprehensive Dark / Light / Hybrid theme system).
 
